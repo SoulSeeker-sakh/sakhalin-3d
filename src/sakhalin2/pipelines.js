@@ -40,7 +40,8 @@ function buildPipelines() {
     pipelineFlowParticles = [];
     pipelineExclusionPts = [];
 
-    const pulseMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    const oilPulseMat = new THREE.MeshBasicMaterial({ color: 0xdcfce7, transparent: true, opacity: 0.96 });
+    const gasPulseMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.96 });
     const PIPE_OFFSET = 0.23;
 
     const tonXZRef = lonLatToXZ(143.15, 46.54);
@@ -49,11 +50,11 @@ function buildPipelines() {
 
     function createOilMaterial() {
         return new THREE.MeshStandardMaterial({
-            color: 0x22c55e,
+            color: 0x16a34a,
             emissive: 0x15803d,
-            emissiveIntensity: 0.12,
-            roughness: 0.34,
-            metalness: 0.35,
+            emissiveIntensity: 0.14,
+            roughness: 0.48,
+            metalness: 0.08,
             transparent: true,
             opacity: 1.0
         });
@@ -61,11 +62,11 @@ function buildPipelines() {
 
     function createGasMaterial() {
         return new THREE.MeshStandardMaterial({
-            color: 0x10b981,
-            emissive: 0x059669,
-            emissiveIntensity: 0.08,
-            roughness: 0.34,
-            metalness: 0.35,
+            color: 0x06b6d4,
+            emissive: 0x0e7490,
+            emissiveIntensity: 0.16,
+            roughness: 0.46,
+            metalness: 0.08,
             transparent: true,
             opacity: 1.0
         });
@@ -125,6 +126,37 @@ function buildPipelines() {
         return sanitizeXZList(rawPts, 0.06);
     }
 
+    // Зоны береговых объектов S2, под фундамент которых трубопроводы аккуратно ныряют (чтобы не торчать на площадках)
+    const buryZones = [];
+    if (typeof FACILITIES_DATA !== 'undefined') {
+        FACILITIES_DATA.forEach(f => {
+            if (!f.geoLonLat) return;
+            const [fx, fz] = lonLatToXZ(f.geoLonLat[0], f.geoLonLat[1]);
+            if (f.id === 'lng-plant') {
+                buryZones.push({ x: fx, z: fz - 1.35, rx: 3.35, rz: 1.95, depth: 0.72 });
+            } else if (f.id === 'obtk') {
+                buryZones.push({ x: fx, z: fz, rx: 2.15, rz: 1.95, depth: 0.62 });
+            } else if (f.id === 'nks-2' || f.id === 'uoug-north' || f.id === 'uoug-south') {
+                buryZones.push({ x: fx, z: fz, rx: 1.55, rz: 1.45, depth: 0.52 });
+            }
+        });
+    }
+
+    function getUndergroundBuryOffset(x, z) {
+        let maxDrop = 0;
+        for (let i = 0; i < buryZones.length; i++) {
+            const b = buryZones[i];
+            const d = Math.hypot((x - b.x) / b.rx, (z - b.z) / b.rz);
+            if (d < 1.25) {
+                const t = Math.max(0, Math.min(1, (1.25 - d) / 0.45));
+                const smooth = t * t * (3 - 2 * t);
+                const drop = smooth * b.depth;
+                if (drop > maxDrop) maxDrop = drop;
+            }
+        }
+        return maxDrop;
+    }
+
     function samplePipeElevation(x, z, elevateOverPier = false) {
         const hC = getSakhalinElevation(x, z);
         const h1 = getSakhalinElevation(x + 0.24, z);
@@ -132,7 +164,7 @@ function buildPipelines() {
         const h3 = getSakhalinElevation(x, z + 0.24);
         const h4 = getSakhalinElevation(x, z - 0.24);
         const maxTerrain = Math.max(hC, h1, h2, h3, h4, 0);
-        let y = maxTerrain + 0.22;
+        let y = maxTerrain + 0.22 - getUndergroundBuryOffset(x, z);
 
         if (elevateOverPier && Math.abs(x - (tonXZRef[0] - 0.16)) < 1.35 && z >= pierNorthZ && z <= pierSouthZ) {
             y = Math.max(y, 0.52);
@@ -148,10 +180,44 @@ function buildPipelines() {
             pipelineExclusionPts.push(cleanXZ[k]);
         }
 
+        const isUnderWaterMode = isSubsea === 'seabed' || isSubsea === 'shelf-seabed';
         const vec3Pts = sanitizeVec3List(
-            cleanXZ.map(([x, z]) => new THREE.Vector3(x, isSubsea ? 0.18 : samplePipeElevation(x, z, elevateOverPier), z)),
+            cleanXZ.map(([x, z], idx) => {
+                if (isSubsea === 'seabed') {
+                    const t = cleanXZ.length > 1 ? idx / (cleanXZ.length - 1) : 0;
+                    const elev = getSakhalinElevation(x, z);
+                    let y;
+                    if (t < 0.18) {
+                        // Выходит строго ПОД землёй из-под фундамента ПК «Пригородное» (без торчащей палочки)
+                        y = Math.min(-0.35, elev - 0.55);
+                    } else if (t > 0.90) {
+                        // Плавный подъём снизу прямо в подводную часть основания башни ВПУ
+                        const u = (t - 0.90) / 0.10;
+                        y = -0.72 + u * 0.56;
+                    } else {
+                        y = Math.min(-0.28, Math.max(-0.78, elev - 0.30));
+                    }
+                    return new THREE.Vector3(x, y, z);
+                }
+                if (isSubsea === 'shelf-seabed') {
+                    const elev = getSakhalinElevation(x, z);
+                    const y = elev >= 0.05
+                        ? elev + 0.22 - getUndergroundBuryOffset(x, z)
+                        : Math.max(-2.06, elev + 0.16);
+                    return new THREE.Vector3(x, y, z);
+                }
+                return new THREE.Vector3(x, isSubsea ? 0.18 : samplePipeElevation(x, z, elevateOverPier), z);
+            }),
             0.06
         );
+        if (isUnderWaterMode && vec3Pts.length > 2) {
+            for (let pass = 0; pass < 2; pass++) {
+                const prevY = vec3Pts.map(v => v.y);
+                for (let i = 1; i < vec3Pts.length - 1; i++) {
+                    vec3Pts[i].y = prevY[i - 1] * 0.25 + prevY[i] * 0.50 + prevY[i + 1] * 0.25;
+                }
+            }
+        }
         if (vec3Pts.length < 2) return null;
 
         const curve = new THREE.CatmullRomCurve3(vec3Pts, false, 'centripetal');
@@ -163,19 +229,25 @@ function buildPipelines() {
             new THREE.TubeGeometry(curve, tubularSegments, radius, 7, false),
             mat
         );
-        tube.castShadow = true;
+        tube.castShadow = false;
         sakhalin2Group.add(tube);
         pipelineSegments.push({ mesh: tube, mat, chainTag });
 
-        const pulseCount = Math.max(2, Math.floor(len / 17));
+        const pulseCount = Math.max(3, Math.floor(len / 13));
+        const isOilTag = typeof chainTag === 'string' && chainTag.indexOf('oil') !== -1;
+        const pMat = isOilTag ? oilPulseMat : gasPulseMat;
+        const capsuleGeo = (typeof getPipeCapsuleGeo === 'function') ? getPipeCapsuleGeo() : new THREE.SphereGeometry(1, 7, 7);
+        const baseScale = radius * 1.28;
         for (let p = 0; p < pulseCount; p++) {
-            const dot = new THREE.Mesh(new THREE.SphereGeometry(0.168, 7, 7), pulseMat);
+            const dot = new THREE.Mesh(capsuleGeo, pMat);
+            dot.scale.setScalar(baseScale);
             dot.visible = isFlowEnabled;
             sakhalin2Group.add(dot);
             pipelineFlowParticles.push({
                 mesh: dot,
                 curve,
                 chainTag,
+                baseScale,
                 t: (p + phaseShift) / pulseCount,
                 speed: 0.16 / Math.max(10, len * 0.16)
             });
@@ -189,6 +261,7 @@ function buildPipelines() {
         const offset = options.offset !== undefined ? options.offset : PIPE_OFFSET;
         const oilTag = options.oilTag || 'oil-trunk';
         const gasTag = options.gasTag || 'gas-trunk';
+        const isSubsea = options.isSubsea || false;
 
         const xzPoints = lonLatPoints.map(([lon, lat]) => lonLatToXZ(lon, lat));
         const centerPts = buildFilletedCenterline(xzPoints, cornerRadius, 0.8);
@@ -215,8 +288,8 @@ function buildPipelines() {
             gasXZ.push([px - lx * offset * oilSide, pz - lz * offset * oilSide]);
         }
 
-        createTubeFromXZ(oilXZ, createOilMaterial(), oilTag, 0.5);
-        createTubeFromXZ(gasXZ, createGasMaterial(), gasTag, 0.0);
+        createTubeFromXZ(oilXZ, createOilMaterial(), oilTag, 0.5, 0.105, isSubsea);
+        createTubeFromXZ(gasXZ, createGasMaterial(), gasTag, 0.0, 0.105, isSubsea);
 
         return {
             startOil: oilXZ[0],
@@ -281,7 +354,7 @@ function buildPipelines() {
         sakhalin2Group.add(buoyGroup);
     }
 
-    // УЗЕЛ I — СЕВЕРНЫЙ ШЕЛЬФ
+    // УЗЕЛ I — СЕВЕРНЫЙ ШЕЛЬФ (ПА-Б и ПА-А Моликпак -> УОУГ Сев. строго по морскому дну!)
     const TRUNK_LON = 144.07;
     addDualRoute([
         [143.62, 53.02],
@@ -290,20 +363,20 @@ function buildPipelines() {
         [TRUNK_LON, 52.42],
         [143.14, 52.42],
         [143.04, 52.28]
-    ], { cornerRadius: 1.65, oilSide: 1, oilTag: 'oil-north', gasTag: 'gas-north' });
+    ], { cornerRadius: 1.65, oilSide: 1, oilTag: 'oil-north', gasTag: 'gas-north', isSubsea: 'shelf-seabed' });
 
     const paAXZ = lonLatToXZ(143.65, 52.71);
     const paAJuncXZ = lonLatToXZ(TRUNK_LON, 52.71);
     addSingleRouteXZ([
         [paAXZ[0], paAXZ[1] - PIPE_OFFSET],
         [paAJuncXZ[0] + PIPE_OFFSET, paAJuncXZ[1] - PIPE_OFFSET]
-    ], createOilMaterial(), 'oil-north', 0.35, 0.5);
+    ], createOilMaterial(), 'oil-north', 0.35, 0.5, 'shelf-seabed');
     addSingleRouteXZ([
         [paAXZ[0], paAXZ[1] + PIPE_OFFSET],
         [paAJuncXZ[0] - PIPE_OFFSET, paAJuncXZ[1] + PIPE_OFFSET]
-    ], createGasMaterial(), 'gas-north', 0.35, 0.0);
+    ], createGasMaterial(), 'gas-north', 0.35, 0.0, 'shelf-seabed');
 
-    // УЗЕЛ II — УОУГ (Сев.) -> ОБТК + ЛУН-А -> ОБТК -> ЮГ ОСТРОВА
+    // УЗЕЛ II — УОУГ (Сев.) -> ОБТК + ЛУН-А -> ОБТК (строго по морскому дну!) -> ЮГ ОСТРОВА
     addDualRoute([
         [143.04, 52.28],
         [142.82, 52.00],
@@ -314,7 +387,7 @@ function buildPipelines() {
     addDualRoute([
         [143.78, 51.68],
         [143.00, 51.68]
-    ], { cornerRadius: 0.7, oilSide: -1, oilTag: 'gas-lun', gasTag: 'gas-lun' });
+    ], { cornerRadius: 0.7, oilSide: -1, oilTag: 'gas-lun', gasTag: 'gas-lun', isSubsea: 'shelf-seabed' });
 
     const mainTrunk = addDualRoute([
         [143.00, 51.68],
@@ -334,19 +407,19 @@ function buildPipelines() {
     // УЗЕЛ III — ЕДИНЫЙ ПК «ПРИГОРОДНОЕ» (ЗАВОД СПГ + БЕРЕГОВОЙ ТОН -> БАШНЯ ВПУ ПРАВЕЕ В ЗАЛИВЕ АНИВА)
     if (mainTrunk) {
         const [prigX, prigZ] = lonLatToXZ(142.96, 46.66);
-        const lngEntryXZ = [prigX - 1.35, prigZ - 0.35];
-        const tonWingXZ  = [prigX + 1.35, prigZ - 0.10];
+        const lngEntryXZ = [prigX - 1.25, prigZ - 1.85];
+        const tonWingXZ  = [prigX + 1.10, prigZ - 1.65];
         const spmXZ      = lonLatToXZ(143.18, 46.34);
 
         addSingleRouteXZ([
             mainTrunk.endGas,
-            [prigX - 1.35, prigZ - 1.75],
+            [prigX - 1.25, prigZ - 3.05],
             lngEntryXZ
         ], createGasMaterial(), 'gas-lng', 1.2, 0.0);
 
         addSingleRouteXZ([
             mainTrunk.endOil,
-            [prigX + 0.85, prigZ - 1.55],
+            [prigX + 0.85, prigZ - 2.85],
             tonWingXZ
         ], createOilMaterial(), 'oil-ton', 1.35, 0.5, false, false);
 
@@ -354,7 +427,7 @@ function buildPipelines() {
             tonWingXZ,
             [tonWingXZ[0] * 0.48 + spmXZ[0] * 0.52, tonWingXZ[1] * 0.48 + spmXZ[1] * 0.52],
             spmXZ
-        ], createOilMaterial(), 'oil-ton', 0.8, 0.25, true, false);
+        ], createOilMaterial(), 'oil-ton', 0.8, 0.25, 'seabed', false);
     }
 }
 

@@ -2,13 +2,16 @@
 
 /*!
  * Интерактивная 3D-карта нефтегазовых проектов Сахалина и Дальнего Востока
- * Автор: Александр Чмулев (ПТК СахГУ)
- * © 2026 Александр Чмулев. Все права защищены (All Rights Reserved).
+ * Автор: Чмулев Александр Русланович
+ * Политехнический колледж СахГУ (ПТК СахГУ), группа ГНП-09-24, 3 курс
+ * © 2026 Чмулев Александр Русланович. Все права защищены (All Rights Reserved).
  */
 window.PROJECT_AUTHOR = Object.freeze({
-    name: 'Александр Чмулев',
+    name: 'Чмулев Александр Русланович',
     university: 'Политехнический колледж СахГУ (ПТК СахГУ)',
-    rights: '© 2026 Александр Чмулев. All Rights Reserved.'
+    group: 'ГНП-09-24',
+    course: '3 курс',
+    rights: '© 2026 Чмулев Александр Русланович. All Rights Reserved.'
 });
 
 // [BLOCK:CORE_STATE]
@@ -57,7 +60,7 @@ try {
     if (savedPlatform === 'mobile' || savedPlatform === 'desktop' || savedPlatform === 'auto') {
         platformModePreference = savedPlatform;
     }
-} catch (_) {}
+} catch (_) { }
 
 function detectAutoMobile() {
     const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
@@ -73,7 +76,7 @@ function isMobileViewport() {
 function applyPlatformMode(mode, silent) {
     if (mode === 'mobile' || mode === 'desktop' || mode === 'auto') {
         platformModePreference = mode;
-        try { localStorage.setItem('sakhalin_platform_mode', mode); } catch (_) {}
+        try { localStorage.setItem('sakhalin_platform_mode', mode); } catch (_) { }
     }
     document.body.classList.remove('force-mobile', 'force-desktop');
     if (platformModePreference === 'mobile') {
@@ -284,6 +287,8 @@ let _tmpShipDelta = null;
 let _tmpHeliPos = null;
 let _tmpHeliTan = null;
 let _tmpHeliLook = null;
+let _tmpPipeTan = null;
+let _tmpPipeLook = null;
 
 let _dayBgColor = null;
 let _nightBgColor = null;
@@ -306,15 +311,15 @@ let cameraTransition = {
 const PROJECT_FACILITY_IDS = {
     sakhalin1: ['s1-odoptu', 's1-berkut', 's1-orlan', 's1-chayvo', 's1-dekastri', 's1-tanker-dekastri'],
     sakhalin3: ['s3-pdk', 's3-south-kirinskoye', 's3-btk'],
-    shv: ['s3-gks', 's3-nevelskoy', 's3-ks-north', 's1-komsomolsk', 's1-khabarovsk', 's3-ks-mainland', 's3-ks-south', 's1-vladivostok', 's3-grs-russky']
+    shv: ['s1-chayvo', 's3-gks', 's3-nevelskoy', 's3-ks-north', 's1-komsomolsk', 's1-khabarovsk', 's3-ks-mainland', 's3-ks-south', 's1-vladivostok', 's3-grs-russky']
 };
 
 // Какие ветки трубопроводов показываются на каждой вкладке (строгая изоляция проектов!)
-// Связующая ветка Чайво -> ГКС (s1-gas-chayvo-gks) скрыта в изолированном режиме СХВ, чтобы не обрываться в лесу без Чайво
+// В СХВ подключена подводящая газовая ветка Чайво -> ГКС (s1-gas-chayvo-gks) вместе с самим БКП «Чайво»
 const PROJECT_DEFAULT_PIPES = {
     sakhalin1: ['s1-shelf', 's1-oil-dekastri'],
-    sakhalin3: ['s3-subsea'],
-    shv: ['s1-gas-far-east', 's1-gas-west']
+    sakhalin3: ['s3-subsea', 's3-gas-btk-gks'],
+    shv: ['s1-gas-chayvo-gks', 's1-gas-far-east', 's1-gas-west']
 };
 
 // Цепочки автотура для каждой вкладки
@@ -331,11 +336,15 @@ const SAKHALIN3_TOUR_STOP_IDS = [
 const SHV_TOUR_STOP_IDS = [
     's3-gks', 's3-nevelskoy', 's3-ks-north', 's1-komsomolsk', 's1-khabarovsk', 's3-ks-mainland', 's3-ks-south', 's1-vladivostok', 's3-grs-russky'
 ];
+const TOUR_PROJECT_ORDER = ['sakhalin1', 'sakhalin2', 'sakhalin3', 'shv'];
 let tourState = {
     active: false,
+    phase: 'facility', // 'facility' | 'project_overview'
     index: 0,
+    pendingStepIndex: 0,
     timer: 0,
-    stepDuration: 6.2
+    stepDuration: 6.2,
+    overviewDuration: 2.0
 };
 
 // Соответствие объектов технологическим веткам трубопроводов и судам
@@ -373,4 +382,59 @@ const SAKHALIN1_CHAIN_MAP = {
     's3-ks-south': { pipes: ['s1-gas-far-east'], ships: [] },
     's3-grs-russky': { pipes: ['s1-gas-far-east'], ships: [] }
 };
+
+// Лёгкие кэшированные хелперы для «диорамного» матового стиля (0 лишних текстур и геометрий)
+let _softBlobShadowTex = null;
+function getSoftBlobShadowTexture() {
+    if (_softBlobShadowTex) return _softBlobShadowTex;
+    const canvas = document.createElement('canvas');
+    canvas.width = 64;
+    canvas.height = 64;
+    const ctx = canvas.getContext('2d');
+    const grad = ctx.createRadialGradient(32, 32, 4, 32, 32, 31);
+    grad.addColorStop(0.0, 'rgba(8, 22, 40, 0.34)');
+    grad.addColorStop(0.55, 'rgba(8, 22, 40, 0.16)');
+    grad.addColorStop(1.0, 'rgba(8, 22, 40, 0.0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 64, 64);
+    _softBlobShadowTex = new THREE.CanvasTexture(canvas);
+    _softBlobShadowTex.needsUpdate = true;
+    return _softBlobShadowTex;
+}
+
+let _glowRingAlphaTex = null;
+function getGlowRingAlphaTexture() {
+    if (_glowRingAlphaTex) return _glowRingAlphaTex;
+    const size = 256;
+    const half = size * 0.5;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    // alphaMap в Three.js читает RGB-яркость, поэтому рисуем строго на чёрном фоне!
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(0, 0, size, size);
+    const grad = ctx.createRadialGradient(half, half, half * 0.68, half, half, half * 1.0);
+    grad.addColorStop(0.00, 'rgb(0, 0, 0)');
+    grad.addColorStop(0.32, 'rgb(0, 0, 0)');
+    grad.addColorStop(0.44, 'rgb(52, 52, 52)');
+    grad.addColorStop(0.49, 'rgb(255, 255, 255)');
+    grad.addColorStop(0.54, 'rgb(255, 255, 255)');
+    grad.addColorStop(0.59, 'rgb(52, 52, 52)');
+    grad.addColorStop(0.72, 'rgb(0, 0, 0)');
+    grad.addColorStop(1.00, 'rgb(0, 0, 0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, size, size);
+    _glowRingAlphaTex = new THREE.CanvasTexture(canvas);
+    _glowRingAlphaTex.needsUpdate = true;
+    return _glowRingAlphaTex;
+}
+
+let _sharedPipeCapsuleGeo = null;
+function getPipeCapsuleGeo() {
+    if (_sharedPipeCapsuleGeo) return _sharedPipeCapsuleGeo;
+    // Аккуратная компактная сферическая точка потока (без вытянутых «сосисок»)
+    _sharedPipeCapsuleGeo = new THREE.SphereGeometry(1.0, 8, 6);
+    return _sharedPipeCapsuleGeo;
+}
 

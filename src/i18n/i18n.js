@@ -18,6 +18,39 @@ function tr(ruText, enText) {
     return currentLang === 'en' ? enText : ruText;
 }
 
+const EN_SHIP_STATUS_MAP = {
+    'Подход': 'Approach',
+    'Рейс': 'Underway',
+    'Стоянка': 'Docked',
+    'Погрузка': 'Loading',
+    'Погрузка нефти': 'Oil Loading',
+    'Отгрузка СПГ': 'LNG Loading',
+    'Погрузка Sokol': 'Sokol Loading',
+    'Снабжение ЛУН-А': 'Supplying LUN-A',
+    'Снабжение ПА-А': 'Supplying PA-A',
+    'Снабжение ПА-Б': 'Supplying PA-B',
+    'Погрузка нефти Sakhalin Blend у ВПУ ТОН': 'Loading Sakhalin Blend crude at OET SPM',
+    'Криогенная отгрузка СПГ (-162 °C) у причала ПК «Пригородное»': 'Cryogenic LNG loading (-162 °C) at Prigorodnoye jetty',
+    'Передача грузов и вахты на платформу ЛУН-А': 'Cargo & crew transfer to LUN-A platform',
+    'Передача оборудования на ПА-А «Моликпак»': 'Equipment transfer to PA-A Molikpaq',
+    'Швартовка и снабжение платформы ПА-Б': 'Mooring & supply operations at PA-B platform',
+    'Отгрузка нефти Sokol через башню ВПУ Де-Кастри': 'Loading Sokol crude via De-Kastri SPM tower',
+    'Погрузка нефти у ВПУ': 'Oil loading at SPM buoy',
+    'Операция у причала': 'Berth operations'
+};
+
+function translateShipLiveText(ruText) {
+    if (!ruText || !isEn()) return ruText || '';
+    if (EN_SHIP_STATUS_MAP[ruText]) return EN_SHIP_STATUS_MAP[ruText];
+    if (ruText.indexOf('Подход • ') === 0) {
+        return ruText.replace('Подход • ', 'Approach • ').replace(' узл.', ' kn');
+    }
+    if (ruText.indexOf('В рейсе • ') === 0) {
+        return ruText.replace('В рейсе • ', 'Underway • ').replace(' узл.', ' kn');
+    }
+    return ruText;
+}
+
 // Простые и понятные переводы всех 29 объектов карты (Сахалин-2, Сахалин-1, Сахалин-3, СХВ)
 const EN_FACILITIES = {
     'pa-b': {
@@ -54,7 +87,7 @@ const EN_FACILITIES = {
         shortName: 'North Gas Node',
         categoryLabel: 'Onshore Node',
         location: 'Northern section of the trans-Sakhalin pipeline',
-        description: 'An automated station that measures gas flow, adjusts pressure, and routes gas coming in from the PA-A and PA-B offshore platforms.',
+        description: 'An automated station that meters, reduces pressure, and takes off treated natural gas from the trans-Sakhalin trunkline for northern Sakhalin gas supply (including in-kind gas royalty).',
         specs: [
             { label: 'Role', value: 'Metering & routing' },
             { label: 'Monitoring', value: '24/7 automated' },
@@ -85,8 +118,8 @@ const EN_FACILITIES = {
         description: 'The main onshore processing hub operated by Sakhalin Energy LLC. It separates, dries, and boosts pressure for gas from LUN-A and oil from PA-A and PA-B before sending them south across the island.',
         specs: [
             { label: 'Operator', value: 'Sakhalin Energy LLC' },
-            { label: 'Gas capacity', value: 'Up to 51 mln m³/day' },
-            { label: 'Oil capacity', value: 'Up to 29k tons/day' },
+            { label: 'Gas capacity', value: '~50.1 mln m³/day (BS-1 up to 51.6)' },
+            { label: 'Oil / condensate', value: 'BS-1 >18k t/day (cond. >7.2k)' },
             { label: 'Setup', value: 'Gas plant, booster CS, 2 lines' }
         ]
     },
@@ -213,7 +246,7 @@ const EN_FACILITIES = {
         description: 'Sovcomflot Icebreaker6 multi-purpose supply vessel delivering equipment and crews year-round with emergency standby duty for PA-B, Molikpaq, and LUN-A.',
         specs: [
             { label: 'Power', value: '13 MW (Azipod drives)' },
-            { label: 'Ice class', value: 'Icebreaker6 (1.1–1.3 m ice)' },
+            { label: 'Ice class', value: 'Icebreaker6 (up to 1.5 m ice)' },
             { label: 'Deadweight', value: '~3,820 tons' },
             { label: 'Route', value: 'PA-B, PA-A, LUN-A' }
         ]
@@ -221,14 +254,14 @@ const EN_FACILITIES = {
     's1-odoptu': {
         code: 'Odoptu',
         name: 'Odoptu Field (Onshore Site)',
-        shortName: 'Odoptu (Drilling & OPF)',
+        shortName: 'Odoptu (Onshore Pads)',
         categoryLabel: 'Sakhalin-1 Field',
         location: 'Northeast coast of Sakhalin, Odoptu Bay spit',
         description: 'Northern field of Sakhalin-1 (operated by Sakhalin-1 LLC / Rosneft). Oil and gas are drilled from shore using super-long horizontal wells reaching under the seabed, then piped south to Chayvo.',
         specs: [
             { label: 'Operator', value: 'Sakhalin-1 LLC (Rosneft)' },
-            { label: 'Well reach', value: '11–15 km from shore' },
-            { label: 'Started', value: '2010' },
+            { label: 'Well reach', value: 'Up to 11.5 km from shore' },
+            { label: 'Started', value: '2010 (South Dome 2025)' },
             { label: 'Pipeline', value: 'Line to Chayvo OPF' }
         ]
     },
@@ -270,9 +303,23 @@ const EN_FACILITIES = {
         specs: [
             { label: 'Operator', value: 'Sakhalin-1 LLC' },
             { label: 'Oil pipeline', value: '226 km to De-Kastri' },
-            { label: 'Onshore rig', value: 'Yastreb (> 15 km wells)' },
+            { label: 'Onshore rig', value: 'Yastreb (up to 13 km)' },
             { label: 'Oil grade', value: 'Sokol' }
         ],
+        projectOverrides: {
+            shv: {
+                categoryLabel: 'SHV Gas Source',
+                name: 'Chayvo OPF & Yastreb Rig — Adjacent SHV Gas Base',
+                description: 'Launch and adjacent gas resource (Sakhalin-1) for the Far East transmission network. Chayvo OPF processes Sakhalin-1 gas (including extended-reach wells drilled by the Yastreb rig) for Khabarovsk Krai and the Sakhalin Head CS tie-in (since 2013, Kirinskoye field of Sakhalin-3 has been SHV\'s primary base).',
+                specs: [
+                    { label: 'SHV Role', value: 'Launch / adjacent gas source' },
+                    { label: 'Network Tie-In', value: 'Chayvo → Sakhalin Head CS' },
+                    { label: 'Gas Processing', value: 'Chayvo OPF / GPU' },
+                    { label: 'Drilling Rig', value: 'Yastreb (up to 13 km ERD)' }
+                ],
+                subTabs: []
+            }
+        },
         subTabs: [
             {
                 tabLabel: 'Chayvo OPF',
@@ -294,9 +341,9 @@ const EN_FACILITIES = {
                 code: 'Yastreb Rig',
                 name: 'Yastreb Onshore Drilling Rig (Chayvo)',
                 location: 'East spit of Chayvo Bay',
-                description: 'Arctic-grade onshore rig famous for setting world records by drilling horizontal wells over 15 km long from land out under the Sea of Okhotsk.',
+                description: 'Arctic-grade onshore rig (Parker Rig 262) famous for world-record extended-reach wells up to 13 km long from land under the Sea of Okhotsk (Z-40; the later 15 km record was drilled from the Orlan platform).',
                 specs: [
-                    { label: 'Well length', value: 'Record > 15 km' },
+                    { label: 'Well length', value: 'Up to 13 km (Z-40, 2014)' },
                     { label: 'Rating', value: 'Arctic (down to -40 °C)' },
                     { label: 'Site', value: 'Chayvo Bay spit' },
                     { label: 'Operator', value: 'Sakhalin-1 LLC' }
@@ -327,7 +374,7 @@ const EN_FACILITIES = {
         description: 'Double-hull ice-class Aframax tanker shipping Sokol crude oil all year from the De-Kastri offshore loading tower down through Tatar Strait.',
         specs: [
             { label: 'Cargo', value: 'Sokol crude oil' },
-            { label: 'Deadweight', value: '100,000+ tons' },
+            { label: 'Deadweight', value: '~100–103k t (ICE-1C)' },
             { label: 'Loading port', value: 'De-Kastri (SPM)' },
             { label: 'Operator', value: 'Sakhalin-1 LLC' }
         ]
@@ -338,9 +385,9 @@ const EN_FACILITIES = {
         shortName: 'Kirinskoye Subsea (Active)',
         categoryLabel: 'Subsea Production S3',
         location: 'Kirinsky block, Sea of Okhotsk (28 km offshore)',
-        description: 'Russia\'s first fully subsea gas field (started 2013–2014, operated by Gazprom Dobycha Shelf). All wellheads and manifolds sit on the seabed (~90 m deep) with zero surface platforms, keeping equipment safe from sea ice.',
+        description: 'Russia\'s first fully subsea gas field (started Oct 23, 2013, operated by Gazprom Dobycha Shelf). All 7 wellheads and manifold sit on the seabed (~90 m deep) with zero surface platforms, keeping equipment safe from sea ice.',
         specs: [
-            { label: 'Status', value: 'Active (since 2013–2014)' },
+            { label: 'Status', value: 'Active (since Oct 23, 2013)' },
             { label: 'Operator', value: 'Gazprom Dobycha Shelf' },
             { label: 'Water depth', value: '~90 m (100% subsea)' },
             { label: 'Export line', value: '28 km seabed pipe → BTK' }
@@ -352,7 +399,7 @@ const EN_FACILITIES = {
         shortName: 'South Kirinskoye (Inactive)',
         categoryLabel: 'Not Active • S3',
         location: 'Kirinsky block, Sea of Okhotsk (~35 km offshore)',
-        description: 'The largest field in Sakhalin-3 (814.5 bcm gas, 130 mln t condensate, 3.8 mln t oil). Not producing yet — domestic subsea equipment and a dedicated seabed export line to BTK are in progress. Target start-up: 2027–2028.',
+        description: 'The largest field in Sakhalin-3 (814.5 bcm gas, 130 mln t condensate, 3.8 mln t oil). Not producing yet — domestic subsea equipment (Almaz-Antey) and a dedicated seabed export line to BTK are in progress. Target start-up: 2027–2028.',
         specs: [
             { label: 'Status', value: 'Not active (target 2027–2028)' },
             { label: 'Reserves (C1+C2)', value: '814.5 bcm + 130 mln t cond.' },
@@ -366,12 +413,12 @@ const EN_FACILITIES = {
         shortName: 'BTK "Sakhalin-3"',
         categoryLabel: 'Onshore Plant S3',
         location: 'Nogliki district, east coast of Sakhalin',
-        description: 'Onshore gas plant run by Gazprom Dobycha Shelf. Receives raw gas and condensate from the Kirinskoye seabed pipeline (and later South Kirinskoye), cleans it, and sends sales gas to the SHV pipeline.',
+        description: 'Onshore gas plant run by Gazprom Dobycha Shelf. Receives raw gas and condensate from the Kirinskoye seabed pipeline (and later South Kirinskoye), sends sales gas via a 139 km spur to CS Sakhalin (SHV), and routes stable condensate to Sakhalin-2 (OPF) for Sakhalin Blend.',
         specs: [
             { label: 'Operator', value: 'Gazprom Dobycha Shelf' },
             { label: 'Feed', value: 'Kirinsky block gas & condensate' },
             { label: 'Units', value: 'Gas plant, tanks, flare' },
-            { label: 'Output', value: 'To Sakhalin Head CS (SHV)' }
+            { label: 'Output', value: 'Gas → CS Sakhalin • Cond. → OPF' }
         ]
     },
     's3-gks': {
@@ -408,10 +455,10 @@ const EN_FACILITIES = {
         shortName: 'CS-4 Amurskaya (SHV)',
         categoryLabel: 'Line Compressor CS',
         location: 'Khabarovsk Krai, Nevelskoy Strait — Komsomolsk section',
-        description: 'First mainland compressor station after Nevelskoy Strait (Gazprom Transgaz Tomsk). Keeps steady gas pressure across the northern taiga mountains on the way to Komsomolsk-on-Amur.',
+        description: 'Planned mainland booster station (development stages 8.1–8.2; Gazprom Transgaz Tomsk) on the northern taiga leg between Nevelskoy Strait and Komsomolsk-on-Amur as SHV capacity scales up.',
         specs: [
             { label: 'Section', value: 'Nevelskoy → Komsomolsk' },
-            { label: 'Operator', value: 'Gazprom Transgaz Tomsk' },
+            { label: 'Status', value: 'Phased expansion (8.1–8.2)' },
             { label: 'Pressure', value: '9.8 MPa' },
             { label: 'Region', value: 'Khabarovsk Krai' }
         ]
@@ -436,12 +483,12 @@ const EN_FACILITIES = {
         shortName: 'Khabarovsk (CS-6)',
         categoryLabel: 'Mainland Hub',
         location: 'Khabarovsk — central energy hub of the Far East',
-        description: 'Main distribution hub built around CS-6 Khabarovskaya (Gazprom Transgaz Tomsk). Routes gas south to Vladivostok, supplies Khabarovsk Krai, and links westward toward Power of Siberia.',
+        description: 'Central Far East distribution hub (Gazprom Transgaz Tomsk), where CS-6 Khabarovskaya is under construction (Glavgosexpertiza approval March 2025, 3×16 MW). Routes gas south to Vladivostok and ties in the 828 km Belogorsk–Khabarovsk interconnect from Power of Siberia.',
         specs: [
-            { label: 'Main station', value: 'CS-6 Khabarovskaya' },
+            { label: 'Main station', value: 'CS-6 Khabarovskaya (in build)' },
             { label: 'Operator', value: 'Gazprom Transgaz Tomsk' },
             { label: 'South leg', value: 'To Primorye & Vladivostok' },
-            { label: 'West link', value: 'Power of Siberia connection' }
+            { label: 'West link', value: '828 km to Power of Siberia' }
         ]
     },
     's3-ks-mainland': {
@@ -450,9 +497,9 @@ const EN_FACILITIES = {
         shortName: 'CS-9 Dalnerechenskaya',
         categoryLabel: 'Line Compressor CS',
         location: 'Southern SHV leg (Khabarovsk / Primorye border)',
-        description: 'Key southern compressor station (Gazprom Transgaz Tomsk). Keeps 9.8 MPa pressure heading into Primorye and connects to the Far Eastern Route export branch to China.',
+        description: 'Southern booster station (Gazprom Transgaz Tomsk) being built and commissioned (stages 12.1–12.2, 16 MW units) ahead of January 2027 exports to China. Supports 9.8 MPa transit to Primorye and the Far Eastern Route branch via Dalnerechensk GMS.',
         specs: [
-            { label: 'Section', value: 'Khabarovsk → Primorye' },
+            { label: 'Status', value: 'Construction / commissioning' },
             { label: 'Operator', value: 'Gazprom Transgaz Tomsk' },
             { label: 'Role', value: 'Transit & Far Eastern Route' },
             { label: 'Pressure', value: '9.8 MPa' }
@@ -464,9 +511,9 @@ const EN_FACILITIES = {
         shortName: 'CS-12 Primorskaya (SHV)',
         categoryLabel: 'Line Compressor CS',
         location: 'Primorsky Krai (final stretch to Vladivostok)',
-        description: 'Southern booster station (Gazprom Transgaz Tomsk) on the final stretch before Vladivostok. Ensures steady gas supply for Ussuriysk, Vladivostok power plants, and Russky Island.',
+        description: 'Future southern booster station in the phased SHV expansion scheme (Gazprom Transgaz Tomsk) on the final stretch before Vladivostok, designed to maintain pressure for Ussuriysk, Vladivostok CHPs, NFMU, and Russky Island.',
         specs: [
-            { label: 'Section', value: 'Primorye → Vladivostok' },
+            { label: 'Status', value: 'Phased future expansion' },
             { label: 'Operator', value: 'Gazprom Transgaz Tomsk' },
             { label: 'Users', value: 'Primorye & Russky Island' },
             { label: 'Region', value: 'Primorsky Krai' }
@@ -474,30 +521,30 @@ const EN_FACILITIES = {
     },
     's1-vladivostok': {
         code: 'Vladivostok',
-        name: 'Vladivostok Pipeline Terminal (GDS)',
+        name: 'Vladivostok GDS — Southern SHV Hub',
         shortName: 'Vladivostok (GDS)',
         categoryLabel: 'Southern SHV Hub',
         location: 'Primorsky Krai, Peter the Great Gulf',
-        description: 'Main southern node of the 1,820+ km Sakhalin–Khabarovsk–Vladivostok gas pipeline (Gazprom Transgaz Tomsk). Supplies Vladivostok CHP-2 power plant and feeds gas across to Russky Island.',
+        description: 'Main southern distribution hub of the 1,820+ km Sakhalin–Khabarovsk–Vladivostok gas pipeline (Gazprom Transgaz Tomsk). Supplies Vladivostok CHP-2 (559 MW in 2026 → 574 MW) and feeds the ~34 km branch across to Russky Island.',
         specs: [
-            { label: 'Total length', value: '> 1,820 km (1220 mm)' },
-            { label: 'Full capacity', value: 'Up to 28–30 bcm/year' },
+            { label: 'Total length', value: '> 1,820 km (main 1220 mm)' },
+            { label: 'Full capacity', value: 'Up to 30 bcm/year' },
             { label: 'Pressure', value: '9.8 MPa' },
             { label: 'Operator', value: 'Gazprom Transgaz Tomsk' }
         ]
     },
     's3-grs-russky': {
-        code: 'Russky Island GDS',
-        name: 'Vladivostok GDS (Russky Island) — SHV End Point',
-        shortName: 'Russky Island GDS',
+        code: 'Russky Island Node',
+        name: 'Russky Island Node (Vladivostok GDS Branch, HDD) — SHV End Point',
+        shortName: 'Russky Island Node (HDD)',
         categoryLabel: 'SHV End Point',
         location: 'Primorsky Krai, Russky Island (Eastern Bosphorus)',
-        description: 'Final point of the Sakhalin–Khabarovsk–Vladivostok gas pipeline (Gazprom Transgaz Tomsk). After crossing the Eastern Bosphorus Strait, gas powers Russky Island\'s mini-power plants and FEFU campus.',
+        description: 'Final point of the Sakhalin–Khabarovsk–Vladivostok system (Gazprom Transgaz Tomsk). After pressure reduction at mainland Vladivostok GDS, gas travels via a ~34 km branch with dual-rig HDD under the Eastern Bosphorus Strait to Russky Island\'s GRP, mini-CHPs, and FEFU campus.',
         specs: [
-            { label: 'Status', value: 'Final node of SHV' },
-            { label: 'Operator', value: 'Gazprom Transgaz Tomsk' },
-            { label: 'Crossing', value: 'Eastern Bosphorus Strait' },
-            { label: 'Users', value: 'Russky Island & FEFU' }
+            { label: 'Status', value: 'Final node of SHV system' },
+            { label: 'Supply', value: '~34 km branch from Vladivostok GDS' },
+            { label: 'Crossing', value: 'Dual-rig HDD (Eastern Bosphorus)' },
+            { label: 'Users', value: 'GRP, Russky mini-CHPs & FEFU' }
         ]
     }
 };
@@ -544,6 +591,9 @@ const EN_MAP_NAMES = {
     'ЯПОНИЯ': 'JAPAN',
     'КУРИЛЬСКИЕ О-ВА': 'KURIL ISLANDS',
     'Амурские столбы': 'Amur Pillars',
+    'Хребет Сихотэ-Алинь': 'Sikhote-Alin Range',
+    'Земля леопарда': 'Land of the Leopard',
+    'Вулкан Тятя': 'Tyatya Volcano',
     'Космодром «Восточный»': 'Vostochny Cosmodrome',
     'Амурский мост': 'Amur Bridge',
     'Русский мост': 'Russky Bridge',
@@ -553,6 +603,48 @@ const EN_MAP_NAMES = {
     'р. Зея': 'Zeya River',
     'р. Бурея': 'Bureya River'
 };
+
+const FACILITY_PHOTO_CAPTIONS_EN = {
+    'Иллюстрация шельфовой ледостойкой платформы Охотского моря (на фото — МЛСП «Беркут», CC BY 3.0)': 'Illustration of an ice-resistant offshore platform in the Sea of Okhotsk (pictured: Berkut platform, CC BY 3.0)',
+    'Восточное побережье Сахалина и Охотское море — акватория работы ПА-А «Моликпак»': 'Eastern coast of Sakhalin and the Sea of Okhotsk — operating area of PA-A Molikpaq',
+    'Газодобывающая платформа «Лунская-А» (ЛУН-А) и судно снабжения': 'Lunskaya-A (LUN-A) gas production platform and supply vessel',
+    'Схема сопряжения береговых комплексов и магистралей Сахалина': 'Layout of onshore processing facilities and main pipelines on Sakhalin',
+    'Транссахалинский коридор через Поронайский район (район с. Гастелло)': 'Trans-Sakhalin pipeline corridor through Poronaysky District (near Gastello)',
+    'Северный узел отбора и учёта газа на трассе «Сахалин-2»': 'Northern gas offtake and metering station on the Sakhalin-2 pipeline route',
+    'Южный узел газораспределения для Южно-Сахалинска и ТЭЦ-1': 'Southern gas distribution node supplying Yuzhno-Sakhalinsk and CHPP-1',
+    'Производственный комплекс «Пригородное»: завод СПГ и причал в заливе Анива': 'Prigorodnoye Production Complex: LNG plant and export jetty in Aniva Bay',
+    'Запуск комплекса «Пригородное» (февраль 2009 г.) — порт СПГ и ТОН': 'Launch of the Prigorodnoye Complex (February 2009) — LNG port and oil export terminal',
+    'Маяк Анива на скале Сивучья — символ южной акватории Сахалина': 'Aniva Lighthouse on Sivuchya Rock — landmark of southern Sakhalin waters',
+    'Акватория отгрузки нефти сорта Sakhalin Blend у порта Пригородное': 'Sakhalin Blend crude oil loading area off Prigorodnoye Port',
+    'Иллюстрация газовоза СПГ со сферическими танками Moss (аналог серии «Гранд Анива»)': 'Illustration of a Moss-type spherical-tank LNG carrier (similar to the Grand Aniva class)',
+    'Многофункциональное ледокольное судно снабжения на шельфе Сахалина (иллюстрация: судно аналогичного класса «Витус Беринг»)': 'Multi-purpose icebreaking supply vessel on the Sakhalin shelf (pictured: sister-class vessel Vitus Bering)',
+    'Схема веера сверхдальнего бурения (ERD) на Чайво — иллюстрация технологии, применяемой и на Одопту': 'Extended-reach drilling (ERD) well fan at Chayvo — same technology used at Odoptu',
+    'Морская ледостойкая стационарная платформа «Беркут» (Аркутун-Даги)': 'Berkut fixed ice-resistant offshore platform (Arkutun-Dagi field)',
+    'Морская платформа «Орлан» (кессон CIDS) на месторождении Чайво': 'Orlan offshore platform (CIDS caisson) at the Chayvo field',
+    'Узел БКП «Чайво» — сбор нефти с 3 месторождений и старт трубы в Де-Кастри': 'Chayvo Onshore Processing Facility — oil gathering from 3 fields and pipeline start to De-Kastri',
+    'Береговая буровая установка «Ястреб» на площадке Чайво': 'Yastreb onshore drilling rig at the Chayvo site',
+    'Нефтеотгрузочный терминал «Де-Кастри» и выносной причал ВПУ «Сокол»': 'De-Kastri oil export terminal and Sokol Single Point Mooring (SPM)',
+    'Челночный танкер «Афрамакс» («Павел Черныш») на носовой погрузке у башни ВПУ «Сокол» в заливе Чихачёва': 'Aframax shuttle tanker (Pavel Chernysh) bow-loading at the Sokol SPM tower in Chikhachev Bay',
+    'Иллюстрация: телеуправляемый аппарат ROV у подводной конструкции (пример технологии ПДК)': 'Illustration: remotely operated vehicle (ROV) inspecting a subsea structure (SPS technology example)',
+    'Схема линейки подводного оборудования FMC Technologies Subsea (иллюстрация архитектуры ПДК)': 'FMC Technologies Subsea equipment lineup (illustration of Subsea Production System architecture)',
+    'Амурский ГПЗ (аэросъёмка, иллюстрация наземной подготовки газа Группы «Газпром» на ДВ)': 'Amur Gas Processing Plant (aerial view illustrating Gazprom onshore gas processing in the Far East)',
+    'Схема узла БКП «Чайво» — стартового и смежного ресурса газа для ГТС Дальнего Востока': 'Chayvo OPF layout — initial and adjacent gas source for the Far East gas transmission system',
+    'Наземный газовый комплекс «Газпрома» на ДВ (Амурский ГПЗ, иллюстрация масштаба инфраструктуры)': 'Gazprom onshore gas complex in the Far East (Amur GPP, illustrating infrastructure scale)',
+    'Схема трассы МГП СХВ и подводного перехода через пролив Невельского': 'Route map of the Sakhalin–Khabarovsk–Vladivostok pipeline and Nevelskoy Strait subsea crossing',
+    'Схема трассы МГП СХВ: северное материковое плечо в Хабаровском крае': 'SKV pipeline route map: northern mainland leg in Khabarovsk Krai',
+    'Река Амур в Хабаровском крае — промышленный газотранспортный коридор ДФО': 'Amur River in Khabarovsk Krai — key gas transmission corridor of the Russian Far East',
+    'Хабаровский транспортно-энергетический узел на реке Амур': 'Khabarovsk transport and energy hub on the Amur River',
+    'Река Уссури в Приморском крае — коридор магистрали и Дальневосточного маршрута в КНР': 'Ussuri River in Primorsky Krai — corridor for the trunkline and Far Eastern export route to China',
+    'Сопки южного Сихотэ-Алиня на подходе магистрали к Владивостоку': 'Southern Sikhote-Alin hills along the pipeline approach to Vladivostok',
+    'Владивостокская ТЭЦ-2 (архивный вид до полного перевода с угля на природный газ СХВ)': 'Vladivostok CHPP-2 (archive view prior to full conversion from coal to SKV natural gas)',
+    'Пролив Босфор Восточный и остров Русский — трасса ГНБ-перехода и финал запуска СХВ': 'Eastern Bosphorus Strait and Russky Island — HDD crossing route and SKV pipeline terminus'
+};
+
+function translateFacilityPhotoCaption(ruCaption) {
+    if (!ruCaption) return '';
+    if (!isEn()) return ruCaption;
+    return FACILITY_PHOTO_CAPTIONS_EN[ruCaption] || ruCaption;
+}
 
 function cacheOriginalFacilityTexts() {
     const all = [].concat(
@@ -577,7 +669,14 @@ function cacheOriginalFacilityTexts() {
                 location: st.location,
                 description: st.description,
                 specs: st.specs ? st.specs.map(s => ({ label: s.label, value: s.value })) : []
-            })) : null
+            })) : null,
+            projectOverrides: fac.projectOverrides ? Object.keys(fac.projectOverrides).reduce((acc, k) => {
+                const ov = fac.projectOverrides[k];
+                acc[k] = Object.assign({}, ov, {
+                    specs: ov.specs ? ov.specs.map(s => ({ label: s.label, value: s.value })) : ov.specs
+                });
+                return acc;
+            }, {}) : null
         };
     });
 }
@@ -600,6 +699,16 @@ function applyFacilityTextsForLang() {
         fac.location = src.location;
         fac.description = src.description;
         fac.specs = src.specs;
+        if (fac.projectOverrides && fac._ru.projectOverrides) {
+            const ovSrc = (en && EN_FACILITIES[fac.id] && EN_FACILITIES[fac.id].projectOverrides)
+                ? EN_FACILITIES[fac.id].projectOverrides
+                : fac._ru.projectOverrides;
+            Object.keys(fac._ru.projectOverrides).forEach(k => {
+                if (ovSrc[k]) {
+                    fac.projectOverrides[k] = Object.assign({}, fac._ru.projectOverrides[k], ovSrc[k]);
+                }
+            });
+        }
         if (fac.subTabs && src.subTabs) {
             for (let i = 0; i < fac.subTabs.length; i++) {
                 const t = src.subTabs[i];
@@ -683,6 +792,11 @@ function updateDomMarkersForLang() {
             else item.el.textContent = label;
         });
     }
+
+    // 6. Ледокол проводки в Татарском проливе (Зима + Ночь, Де-Кастри)
+    if (typeof tatarIce !== 'undefined' && tatarIce.escortLabelEl) {
+        tatarIce.escortLabelEl.textContent = tr('Ледокол проводки', 'Escort Icebreaker');
+    }
 }
 
 function updateProjectHeaderAndLegendForLang() {
@@ -693,20 +807,20 @@ function updateProjectHeaderAndLegendForLang() {
 
     if (en) {
         const metaEn = {
-            sakhalin2: { sub: 'Sakhalin Energy', title: 'Sakhalin — Sakhalin-2 Project' },
-            sakhalin1: { sub: 'Offshore & Oil Export', title: 'Sakhalin-1 Project' },
-            sakhalin3: { sub: 'Subsea Production', title: 'Sakhalin-3 Project' },
-            shv:       { sub: 'Main Gas Pipeline', title: 'Sakhalin–Vladivostok (SHV)' }
+            sakhalin2: { sub: 'Sakhalin Energy', title: 'Oil Production & LNG Plant' },
+            sakhalin1: { sub: 'Sakhalin-1 LLC', title: 'Offshore Oil & Export' },
+            sakhalin3: { sub: 'Gazprom Dobycha Shelf', title: 'Subsea Gas Production' },
+            shv:       { sub: 'Gazprom', title: 'Trunk Gas Pipeline' }
         }[activeProject];
         if (brandSub && metaEn) brandSub.textContent = metaEn.sub;
         if (brandTitle && metaEn) brandTitle.textContent = metaEn.title;
-        if (resetText) resetText.textContent = 'Overview';
+        if (resetText) resetText.textContent = 'Reset';
     } else {
         const metaRu = {
-            sakhalin2: { sub: 'Сахалинская Энергия', title: 'о. Сахалин — «Сахалин-2»' },
-            sakhalin1: { sub: 'Шельф и экспорт нефти', title: 'Проект «Сахалин-1»' },
-            sakhalin3: { sub: 'Подводная добыча • ПДК', title: 'Проект «Сахалин-3»' },
-            shv:       { sub: 'Магистральный газопровод', title: 'МГП Сахалин — Владивосток' }
+            sakhalin2: { sub: 'Сахалинская Энергия', title: 'Добыча нефти и завод СПГ' },
+            sakhalin1: { sub: 'ООО «Сахалин-1»', title: 'Шельф и экспорт нефти' },
+            sakhalin3: { sub: 'Газпром добыча шельф', title: 'Подводная добыча газа' },
+            shv:       { sub: 'Газпром', title: 'Магистральный газопровод' }
         }[activeProject];
         if (brandSub && metaRu) brandSub.textContent = metaRu.sub;
         if (brandTitle && metaRu) brandTitle.textContent = metaRu.title;
@@ -728,17 +842,38 @@ function updateProjectHeaderAndLegendForLang() {
     if (fOn) fOn.textContent = `${tr('Берег', 'Onshore')} (${cntOn})`;
     if (fMar) fMar.textContent = `${tr('Флот', 'Fleet')} (${cntMar})`;
 
-    // Актуальные 6-пунктовые условные обозначения карты
+    // Актуальные 6-пунктовые условные обозначения карты и кнопки регионов
     renderProjectLegend(activeProject, en);
+    renderPresetRegionButtons(activeProject, en);
+}
+
+function renderPresetRegionButtons(projId, en) {
+    const presetBtns = document.querySelectorAll('.preset-region-btn');
+    if (presetBtns.length !== 3) return;
+    const labelsMap = en ? {
+        sakhalin2: ['North Shelf', 'Poyasok', 'Aniva Bay'],
+        sakhalin1: ['S1 Shelf', 'De-Kastri', 'Chayvo'],
+        sakhalin3: ['Kirinskoye', 'S3 BTK', 'S. Kirinskoye'],
+        shv:       ['Nevelskoy', 'Koms. / Khab.', 'Vlad. / Russky']
+    } : {
+        sakhalin2: ['Сев. шельф', 'Поясок', 'Залив Анива'],
+        sakhalin1: ['Шельф S1', 'Де-Кастри', 'Чайво'],
+        sakhalin3: ['Киринское', 'БТК S3', 'Ю.-Киринское'],
+        shv:       ['Невельского', 'Комс. / Хаб.', 'Влад. / Русский']
+    };
+    const pLabels = labelsMap[projId] || labelsMap.sakhalin2;
+    presetBtns[0].textContent = pLabels[0];
+    presetBtns[1].textContent = pLabels[1];
+    presetBtns[2].textContent = pLabels[2];
 }
 
 function renderProjectLegend(projId, en) {
     const legendGrid = document.getElementById('sidebar-legend-grid');
     if (!legendGrid) return;
 
-    const dot = (cls) => `<span class="w-2.5 h-2.5 rounded-full ${cls} border border-white/90 inline-block shrink-0"></span>`;
-    const line = (cls) => `<span class="w-4 h-1.5 rounded-full ${cls} inline-block shrink-0"></span>`;
-    const dash = (color) => `<span class="w-4 h-0 border-t-2 border-dashed inline-block shrink-0" style="border-color:${color};"></span>`;
+    const dot = (cls) => `<span class="w-2 h-2 rounded-full ${cls} inline-block shrink-0"></span>`;
+    const line = (cls) => `<span class="w-3.5 h-1 rounded-full ${cls} inline-block shrink-0"></span>`;
+    const dash = (color) => `<span class="w-3.5 h-0 border-t-2 border-dashed inline-block shrink-0" style="border-color:${color};"></span>`;
     const cross = `<span class="w-3 h-3 rounded bg-red-600 text-white text-[8px] font-black inline-flex items-center justify-center shrink-0">✕</span>`;
 
     const presets = {
@@ -776,28 +911,28 @@ function renderProjectLegend(projId, en) {
             [dot('bg-yellow-400'), 'Kirinskoye subsea unit (Active)'],
             [cross, 'South Kirinskoye (In dev.)'],
             [dot('bg-sky-400'), 'BTK onshore gas plant'],
-            [line('bg-sky-400'), 'Seabed gas pipeline to shore'],
-            [dash('#facc15'), 'Subsea umbilical control line'],
-            [dot('bg-slate-400'), 'Zero surface platforms (X-Ray)']
+            [line('bg-sky-400'), 'Seabed gas line: Kirinskoye → BTK'],
+            [line('bg-red-400'), 'Planned line: S. Kirinskoye → BTK'],
+            [line('bg-blue-500'), 'Onshore spur: BTK → CS Sakhalin']
         ] : [
             [dot('bg-yellow-400'), 'ПДК Киринское (работает)'],
             [cross, 'Южно-Киринское (в освоении)'],
             [dot('bg-sky-400'), 'БТК «Сахалин-3» (берег)'],
-            [line('bg-sky-400'), 'Донный газопровод ПДК → БТК'],
-            [dash('#facc15'), 'Кабель управления с берега'],
-            [dot('bg-slate-400'), 'Подводная добыча (без платформ)']
+            [line('bg-sky-400'), 'Донный газопровод Киринское → БТК'],
+            [line('bg-red-400'), 'Персп. нитка Ю.-Киринское → БТК'],
+            [line('bg-blue-500'), 'Газопровод БТК → ГКС «Сахалин»']
         ],
         shv: en ? [
             [dot('bg-sky-400'), 'Nevelskoy Strait subsea crossing'],
             [dot('bg-red-500'), 'Head CS Sakhalin & Mainland CS'],
-            [dot('bg-rose-400'), 'Khabarovsk & Russky Island GDS'],
+            [dot('bg-rose-400'), 'Khabarovsk, Vladivostok & Russky nodes'],
             [line('bg-red-500'), 'SHV gas trunkline (> 1,820 km)'],
             [dash('#f87171'), 'Power of Siberia west link'],
             [dash('#fbbf24'), 'Far Eastern export branch']
         ] : [
             [dot('bg-sky-400'), 'Переход через пр. Невельского'],
             [dot('bg-red-500'), 'ГКС «Сахалин» и материковые КС'],
-            [dot('bg-rose-400'), 'ГРС Хабаровск и о. Русский'],
+            [dot('bg-rose-400'), 'Узлы Хабаровск, Владивосток и о. Русский'],
             [line('bg-red-500'), 'Магистраль СХВ (> 1 820 км)'],
             [dash('#f87171'), 'Связка с «Силой Сибири»'],
             [dash('#fbbf24'), '«Дальневосточный маршрут»']
@@ -806,9 +941,9 @@ function renderProjectLegend(projId, en) {
 
     const items = presets[projId] || presets.sakhalin2;
     legendGrid.innerHTML = items.map(([icon, label]) => `
-        <div class="flex items-center gap-1.5 min-w-0">
-            ${icon}
-            <span class="truncate" title="${label}">${label}</span>
+        <div class="flex items-center gap-2 min-w-0">
+            <span class="w-5 flex items-center justify-center shrink-0">${icon}</span>
+            <span class="text-[11px] text-slate-200/95 leading-snug">${label}</span>
         </div>
     `).join('');
 }
@@ -849,7 +984,8 @@ function applyLanguageToUI(silent = true) {
         if (sp && tabMapMobile[btn.dataset.project]) sp.textContent = tabMapMobile[btn.dataset.project];
     });
     const brandCard = document.getElementById('btn-brand-title-card');
-    if (brandCard) brandCard.title = tr('О проекте', 'About project');
+    if (brandCard) brandCard.title = tr('Инфраструктура на карте', 'Map facilities');
+    if (typeof updateProjectHeaderAndTheme === 'function') updateProjectHeaderAndTheme();
 
     // Верхние кнопки действий (ПК)
     const dTour = document.getElementById('desktop-tour-text');
@@ -876,20 +1012,31 @@ function applyLanguageToUI(silent = true) {
     const sbSearch = document.getElementById('facility-search');
     if (sbSearch) sbSearch.placeholder = tr('Поиск платформы, завода, судна...', 'Search platform, plant, ship...');
     const legTitle = document.getElementById('sidebar-legend-title');
-    if (legTitle) legTitle.textContent = tr('Условные обозначения карты:', 'Map legend:');
+    if (legTitle) legTitle.textContent = tr('Условные обозначения карты', 'Map legend');
 
     const mObj = document.querySelector('#btn-mobile-objects span');
     if (mObj) mObj.textContent = tr('Объекты', 'Objects');
     const mTour = document.getElementById('mobile-tour-text');
     if (mTour) mTour.textContent = (typeof tourState !== 'undefined' && tourState.active) ? tr('Стоп', 'Stop') : tr('Тур', 'Tour');
-    const mTop = document.querySelector('#btn-mobile-top span');
-    if (mTop) mTop.textContent = tr('Сверху', 'Top');
-    const mReset = document.querySelector('#btn-mobile-reset span');
-    if (mReset) mReset.textContent = tr('Обзор', 'Reset');
+    const mInfo = document.getElementById('mobile-info-text');
+    if (mInfo) mInfo.textContent = tr('Сводка', 'Summary');
+    const mSet = document.getElementById('mobile-settings-text');
+    if (mSet) mSet.textContent = tr('Настройки', 'Settings');
+    const setLangSec = document.getElementById('set-sec-lang');
+    if (setLangSec) setLangSec.textContent = tr('Язык интерфейса', 'Interface Language');
+    const setLangRu = document.getElementById('set-lang-ru');
+    const setLangEn = document.getElementById('set-lang-en');
+    if (setLangRu) setLangRu.classList.toggle('is-active', !en);
+    if (setLangEn) setLangEn.classList.toggle('is-active', en);
 
     // Кнопки мобильных шторок
-    if (typeof setMobileSidebarFullscreen === 'function') {
+    if (typeof setMobileSidebarStage === 'function' && typeof mobileSidebarStage !== 'undefined') {
+        setMobileSidebarStage(mobileSidebarStage);
+    } else if (typeof setMobileSidebarFullscreen === 'function') {
         setMobileSidebarFullscreen(Boolean(isMobileSidebarFullscreen));
+    }
+    if (typeof syncMobileSidebarProjectLabel === 'function') {
+        syncMobileSidebarProjectLabel();
     }
     if (typeof setMobileDetailStage === 'function' && typeof mobileDetailStage !== 'undefined') {
         setMobileDetailStage(mobileDetailStage);
@@ -903,11 +1050,18 @@ function applyLanguageToUI(silent = true) {
     const urlLabel = document.querySelector('#url-editor-box label');
     if (urlLabel) urlLabel.textContent = tr('Собственная ссылка для перехода:', 'Custom link URL:');
 
-    // Нижняя подсказка управления (ПК)
+    // Нижняя подсказка управления (ПК) и стартовый тост управления
     const deskHintMain = document.getElementById('desktop-hint-main');
     if (deskHintMain) deskHintMain.textContent = tr('Нажмите на платформу, маяк или танкер', 'Click any platform, plant or ship');
     const deskHintKeys = document.getElementById('desktop-hint-keys');
     if (deskHintKeys) deskHintKeys.textContent = tr('ЛКМ: вращение • Колесо: масштаб • ПКМ: сдвиг', 'Drag: rotate • Scroll: zoom • Right-drag: pan');
+    const controlsHintToast = document.getElementById('controls-hint-toast');
+    if (controlsHintToast && controlsHintToast.textContent.trim()) {
+        const isMobHint = (typeof isMobileViewport === 'function') ? isMobileViewport() : (window.innerWidth < 768);
+        controlsHintToast.textContent = isMobHint
+            ? tr('1 палец — вращение • 2 пальца — масштаб и сдвиг • Тап по метке — детали', '1 finger — rotate • 2 fingers — zoom & pan • Tap pin for details')
+            : tr('ЛКМ — вращение • ПКМ — сдвиг • Колесо — масштаб • H — кино-режим', 'LMB — rotate • RMB — pan • Scroll — zoom • H — cinema mode');
+    }
 
     // Стартовый 3D-глобус
     const gSub = document.getElementById('globe-title-sub');
@@ -997,17 +1151,71 @@ function applyLanguageToUI(silent = true) {
         if (activeFac) renderFacilityCardContent(activeFac, 0);
     }
 
+    const compassLetter = document.querySelector('#compass-btn span');
+    if (compassLetter) compassLetter.textContent = en ? 'N' : 'С';
+    if (typeof updateTourUiState === 'function') updateTourUiState();
+
+    if (typeof updateGlobeEmblemLanguage === 'function') {
+        updateGlobeEmblemLanguage();
+    }
+
     if (!silent && typeof showToast === 'function') {
         showToast(en ? 'Language switched to English' : 'Язык переключён на русский');
     }
 }
 
 function setLanguage(lang, silent = false) {
-    currentLang = (lang === 'en') ? 'en' : 'ru';
-    try { localStorage.setItem('sakhalin_map_lang', currentLang); } catch (_) {}
-    applyLanguageToUI(silent);
+    const nextLang = (lang === 'en') ? 'en' : 'ru';
+    const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const isLowGfx = (typeof graphicsQualityMode !== 'undefined' && graphicsQualityMode === 'low');
+    const canAnimate = !silent
+        && (nextLang !== currentLang || (window._pendingLang && nextLang !== window._pendingLang))
+        && Boolean(document.body)
+        && !reducedMotion;
+
+    if (!canAnimate) {
+        clearTimeout(window._langSwapTimer1);
+        clearTimeout(window._langSwapTimer2);
+        window._pendingLang = null;
+        if (document.body) {
+            document.body.classList.remove('lang-switching-out', 'lang-switching-in', 'lang-anim-rich', 'lang-anim-lite');
+        }
+        currentLang = nextLang;
+        try { localStorage.setItem('sakhalin_map_lang', currentLang); } catch (_) {}
+        applyLanguageToUI(silent);
+        return;
+    }
+
+    clearTimeout(window._langSwapTimer1);
+    clearTimeout(window._langSwapTimer2);
+    window._pendingLang = nextLang;
+
+    const modeClass = isLowGfx ? 'lang-anim-lite' : 'lang-anim-rich';
+    const outDurationMs = isLowGfx ? 105 : 120;
+    const inCleanupMs = isLowGfx ? 240 : 410;
+
+    // Фаза 1: мягкий уход текстов (на «Высокой» и «Авто» — морф с блюром и каскадом, на «Низкой» — лёгкий кроссфейд)
+    document.body.classList.remove('lang-switching-in', 'lang-anim-rich', 'lang-anim-lite');
+    document.body.classList.add(modeClass, 'lang-switching-out');
+
+    window._langSwapTimer1 = setTimeout(() => {
+        currentLang = nextLang;
+        window._pendingLang = null;
+        try { localStorage.setItem('sakhalin_map_lang', currentLang); } catch (_) {}
+        applyLanguageToUI(silent);
+
+        // Фаза 2: каскадное проявление текстов нового языка
+        document.body.classList.remove('lang-switching-out');
+        void document.body.offsetWidth;
+        document.body.classList.add('lang-switching-in');
+
+        window._langSwapTimer2 = setTimeout(() => {
+            document.body.classList.remove('lang-switching-in', 'lang-anim-rich', 'lang-anim-lite');
+        }, inCleanupMs);
+    }, outDurationMs);
 }
 
 function toggleLanguage() {
-    setLanguage(currentLang === 'en' ? 'ru' : 'en', false);
+    const activeLang = window._pendingLang || currentLang;
+    setLanguage(activeLang === 'en' ? 'ru' : 'en', false);
 }

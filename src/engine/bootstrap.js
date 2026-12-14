@@ -15,6 +15,9 @@ function startApp() {
         animate();
         initGlobeIntro();
     } catch (err) {
+        document.body.classList.remove('app-booting');
+        const preloader = document.getElementById('app-preloader');
+        if (preloader) preloader.style.display = 'none';
         showRuntimeError(err);
     }
 }

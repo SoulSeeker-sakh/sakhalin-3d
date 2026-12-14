@@ -434,7 +434,7 @@
         const pBerkut = getFacWorldPos('s1-berkut', 143.92, 52.44);
         const pDeKastri = getFacWorldPos('s1-dekastri', 140.78, 51.47);
 
-        const pPdk = getFacWorldPos('s3-pdk', 143.52, 51.30);
+        const pPdk = getFacWorldPos('s3-pdk', 143.74, 51.24);
         const pBtk = getFacWorldPos('s3-btk', 143.08, 51.20);
 
         const pGks = getFacWorldPos('s3-gks', 142.94, 51.78);
@@ -760,7 +760,7 @@
                     main: en ? 'SAKHALIN & RUSSIAN FAR EAST' : 'САХАЛИН И ДАЛЬНИЙ ВОСТОК',
                     sub: '',
                     partnersLabel: '',
-                    authorLabel: en ? 'PTK SakhSU  •  Alexander Chmulev' : 'ПТК СахГУ  •  Александр Чмулев',
+                    authorLabel: en ? 'PTK SakhSU  •  A. R. Chmulev (Group GNP-09-24)' : 'ПТК СахГУ  •  Чмулев А. Р. (ГНП-09-24)',
                     showPartners: true,
                     startT: 83.9,
                     endT: TOTAL_DURATION
@@ -1689,7 +1689,7 @@
                     main: en ? 'SAKHALIN & RUSSIAN FAR EAST' : 'САХАЛИН И ДАЛЬНИЙ ВОСТОК',
                     sub: '',
                     partnersLabel: '',
-                    authorLabel: en ? 'PTK SakhSU  •  Alexander Chmulev' : 'ПТК СахГУ  •  Александр Чмулев',
+                    authorLabel: en ? 'PTK SakhSU  •  A. R. Chmulev (Group GNP-09-24)' : 'ПТК СахГУ  •  Чмулев А. Р. (ГНП-09-24)',
                     showPartners: true,
                     startT: 83.9,
                     endT: TOTAL_DURATION

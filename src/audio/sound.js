@@ -10,7 +10,7 @@ function applyPermanentNaturalFilter() {
         renderer.toneMappingExposure = 1.12;
         if (renderer.domElement) {
             renderer.domElement.classList.remove('vfx-pixelated');
-            renderer.domElement.style.filter = 'contrast(1.11) saturate(1.16) brightness(1.04) sepia(0.06)';
+            renderer.domElement.style.filter = 'contrast(1.05) saturate(1.06) brightness(1.02) sepia(0.02)';
         }
     }
 }

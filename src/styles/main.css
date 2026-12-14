@@ -47,7 +47,7 @@ canvas {
     touch-action: none;
 }
 
-/* Четкие 2D-маркеры поверх 3D-сцены */
+/* Чёткие 2D-маркеры поверх 3D-сцены (Apple Maps Dark Frost) */
 .marker-3d {
     position: absolute;
     top: 0;
@@ -58,54 +58,98 @@ canvas {
     user-select: none;
     display: flex;
     align-items: center;
-    gap: 6px;
-    transition: opacity 0.2s ease;
     will-change: transform;
 }
 
 .marker-badge {
+    position: relative;
     display: flex;
     align-items: center;
-    gap: 7px;
-    padding: 5px 11px 5px 7px;
+    gap: 6px;
+    padding: 4px 10px 4px 4px;
     border-radius: 9999px;
-    background: rgba(7, 20, 38, 0.94);
-    border: 1.5px solid rgba(148, 163, 184, 0.5);
-    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+    background: rgba(12, 17, 26, 0.86);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.12),
+        0 8px 20px -4px rgba(0, 0, 0, 0.62);
     white-space: nowrap;
-    transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
 }
 
-.marker-3d:hover .marker-badge,
-.marker-3d.active .marker-badge {
-    border-color: #fbbf24;
-    background: rgba(12, 30, 56, 0.98);
-    box-shadow: 0 0 18px rgba(251, 191, 36, 0.5);
+.marker-badge::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    bottom: -3.5px;
+    width: 6px;
+    height: 6px;
+    transform: translateX(-50%) rotate(45deg);
+    background: rgba(12, 17, 26, 0.9);
+    border-right: 1px solid rgba(255, 255, 255, 0.14);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+    pointer-events: none;
+}
+
+.marker-3d:hover .marker-badge {
+    background: rgba(18, 25, 38, 0.94);
+    border-color: rgba(255, 255, 255, 0.28);
+}
+.marker-3d:hover .marker-badge::after {
+    background: rgba(18, 25, 38, 0.94);
+    border-right-color: rgba(255, 255, 255, 0.28);
+    border-bottom-color: rgba(255, 255, 255, 0.28);
 }
 
 .marker-3d.active {
     z-index: 15;
 }
+.marker-3d.active .marker-badge {
+    background: rgba(15, 22, 34, 0.96);
+    border-color: var(--mc, #38bdf8);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.2),
+        0 0 0 2px rgba(255, 255, 255, 0.08),
+        0 10px 24px -4px rgba(0, 0, 0, 0.72);
+}
+.marker-3d.active .marker-badge::after {
+    background: rgba(15, 22, 34, 0.96);
+    border-right-color: var(--mc, #38bdf8);
+    border-bottom-color: var(--mc, #38bdf8);
+}
+
+.marker-badge.marker-inactive {
+    border-color: rgba(248, 113, 113, 0.45);
+}
+.marker-badge.marker-inactive .marker-text {
+    color: #fecdd3;
+}
 
 .marker-icon {
-    width: 22px;
-    height: 22px;
+    width: 20px;
+    height: 20px;
     border-radius: 9999px;
+    background: var(--mc, #38bdf8);
+    color: #ffffff;
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.34),
+        inset 0 -1px 0 rgba(0, 0, 0, 0.18);
     display: flex;
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
-    position: relative;
+}
+.marker-icon svg {
+    width: 12px;
+    height: 12px;
+    display: block;
 }
 
-.marker-icon::after {
-    content: '';
-    position: absolute;
-    inset: -3px;
-    border-radius: 9999px;
-    border: 1.5px solid currentColor;
-    opacity: 0.55;
-    animation: pulseRing 2.2s infinite ease-out;
+.marker-text {
+    font-size: 11px;
+    font-weight: 600;
+    color: rgba(248, 250, 252, 0.96);
+    letter-spacing: -0.01em;
+    line-height: 1;
 }
 
 @keyframes pulseRing {
@@ -159,30 +203,28 @@ canvas {
     display: flex;
     align-items: center;
     gap: 5px;
-    padding: 3px 8px 3px 5px;
+    padding: 3px 8px 3px 4px;
     border-radius: 9999px;
-    background: rgba(6, 32, 42, 0.86);
-    border: 1px solid rgba(52, 211, 153, 0.55);
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
-    color: #d1fae5;
+    background: rgba(12, 17, 26, 0.8);
+    border: 1px solid rgba(52, 211, 153, 0.32);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 6px 16px rgba(0, 0, 0, 0.48);
+    color: rgba(236, 253, 245, 0.92);
     font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 0.01em;
+    font-weight: 600;
+    letter-spacing: -0.01em;
     white-space: nowrap;
-    transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
     will-change: transform;
 }
 .nature-label-3d:hover {
-    border-color: #6ee7b7;
-    background: rgba(8, 47, 60, 0.96);
-    box-shadow: 0 0 14px rgba(52, 211, 153, 0.45);
+    border-color: rgba(52, 211, 153, 0.65);
+    background: rgba(18, 25, 38, 0.94);
     color: #ffffff;
 }
 .nature-icon {
-    width: 14px;
-    height: 14px;
+    width: 15px;
+    height: 15px;
     border-radius: 9999px;
-    background: rgba(16, 185, 129, 0.25);
+    background: rgba(16, 185, 129, 0.22);
     color: #34d399;
     display: flex;
     align-items: center;
@@ -226,7 +268,7 @@ canvas {
     will-change: transform;
 }
 
-/* Приглушённые подписи соседних стран (только текст, без 3D-суши) */
+/* Подписи соседних стран (Китай, КНДР, Республика Корея, Япония, Курильские о-ва) */
 .neighbor-country-label-3d {
     position: absolute;
     top: 0;
@@ -234,12 +276,15 @@ canvas {
     z-index: 4;
     pointer-events: none;
     user-select: none;
-    color: rgba(148, 163, 184, 0.56);
+    color: rgba(241, 245, 249, 0.92);
     font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.22em;
+    font-weight: 800;
+    letter-spacing: 0.2em;
     text-transform: uppercase;
-    text-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
+    text-shadow:
+        0 1px 2px rgba(2, 6, 23, 0.96),
+        0 0 6px rgba(2, 6, 23, 0.88),
+        0 2px 10px rgba(2, 6, 23, 0.7);
     white-space: nowrap;
     will-change: transform;
 }
@@ -263,29 +308,85 @@ canvas {
     will-change: transform;
 }
 
-/* Переключатель проектов Сахалин-2 / Сахалин-1 */
+/* Переключатель проектов (Apple Segmented Control) */
 .project-tab-btn {
+    position: relative;
+    border: 1px solid transparent;
     transition: background-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
 }
-.project-tab-btn.active-s2 {
-    background: linear-gradient(135deg, #059669, #10b981);
+.project-tab-btn:hover {
+    background: rgba(255, 255, 255, 0.06);
+}
+.project-tab-btn.active-s2,
+.project-tab-btn.active-s1,
+.project-tab-btn.active-s3,
+.project-tab-btn.active-shv {
+    background: rgba(255, 255, 255, 0.13);
     color: #ffffff;
-    box-shadow: 0 4px 14px rgba(16, 185, 129, 0.42);
+    border-color: rgba(255, 255, 255, 0.16);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 4px 12px rgba(0, 0, 0, 0.28);
+}
+.project-tab-btn.active-s2 {
+    background: linear-gradient(180deg, rgba(16, 185, 129, 0.26), rgba(16, 185, 129, 0.14));
+    border-color: rgba(52, 211, 153, 0.42);
 }
 .project-tab-btn.active-s1 {
-    background: linear-gradient(135deg, #ea580c, #fb923c);
-    color: #020617;
-    box-shadow: 0 4px 14px rgba(249, 115, 22, 0.42);
+    background: linear-gradient(180deg, rgba(249, 115, 22, 0.28), rgba(249, 115, 22, 0.14));
+    border-color: rgba(251, 146, 60, 0.45);
 }
 .project-tab-btn.active-s3 {
-    background: linear-gradient(135deg, #2563eb, #38bdf8);
-    color: #ffffff;
-    box-shadow: 0 4px 14px rgba(59, 130, 246, 0.45);
+    background: linear-gradient(180deg, rgba(56, 189, 248, 0.26), rgba(56, 189, 248, 0.14));
+    border-color: rgba(56, 189, 248, 0.45);
 }
 .project-tab-btn.active-shv {
-    background: linear-gradient(135deg, #dc2626, #ef4444);
-    color: #ffffff;
-    box-shadow: 0 4px 14px rgba(239, 68, 68, 0.45);
+    background: linear-gradient(180deg, rgba(239, 68, 68, 0.28), rgba(239, 68, 68, 0.14));
+    border-color: rgba(248, 113, 113, 0.45);
+}
+
+/* Тактильная кнопка-линза (Apple / visionOS стиль с верхним бликом и живым откликом) */
+.apple-cta-btn {
+    position: relative;
+    overflow: hidden;
+    background-color: var(--cta-bg, var(--proj-accent));
+    color: var(--cta-text, #03111f);
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.42),
+        inset 0 -1px 0 rgba(0, 0, 0, 0.22),
+        0 8px 22px -6px rgba(0, 0, 0, 0.55);
+    transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), filter 0.2s ease, box-shadow 0.2s ease, background-color 0.25s ease;
+}
+.apple-cta-btn::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(115deg, transparent 22%, rgba(255, 255, 255, 0.28) 50%, transparent 78%);
+    transform: translateX(-125%);
+    transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+    pointer-events: none;
+}
+.apple-cta-btn:hover {
+    filter: brightness(1.07);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.5),
+        inset 0 -1px 0 rgba(0, 0, 0, 0.2),
+        0 12px 28px -6px rgba(0, 0, 0, 0.65);
+}
+.apple-cta-btn:hover::before {
+    transform: translateX(125%);
+}
+.apple-cta-btn:active {
+    transform: scale(0.985);
+}
+.apple-cta-btn .cta-arrow {
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.apple-cta-btn:hover .cta-arrow {
+    transform: translateX(3px);
+}
+
+.tabular-nums {
+    font-variant-numeric: tabular-nums;
 }
 
 /* Ползунок мощности добычи */
@@ -322,12 +423,16 @@ input[type="range"].telemetry-slider::-moz-range-thumb {
 /* Компактные метки на мобильных экранах */
 @media (max-width: 767px) {
     .marker-badge {
-        padding: 4px 8px 4px 5px;
+        padding: 3px 8px 3px 3px;
         gap: 5px;
     }
     .marker-icon {
-        width: 18px;
-        height: 18px;
+        width: 17px;
+        height: 17px;
+    }
+    .marker-icon svg {
+        width: 10px;
+        height: 10px;
     }
     .marker-badge .marker-text {
         font-size: 10px;
@@ -342,19 +447,23 @@ input[type="range"].telemetry-slider::-moz-range-thumb {
     }
 }
 
-/* Стеклянные панели HUD */
+/* Стеклянные панели HUD (Apple Maps Dark Frost) */
 .glass-panel {
-    background: rgba(8, 22, 42, 0.88);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
-    border: 1px solid rgba(148, 163, 184, 0.26);
-    box-shadow: 0 16px 38px -8px rgba(0, 0, 0, 0.65);
+    background: rgba(12, 17, 26, 0.78);
+    backdrop-filter: blur(22px) saturate(165%);
+    -webkit-backdrop-filter: blur(22px) saturate(165%);
+    border: 1px solid rgba(255, 255, 255, 0.11);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.08),
+        0 18px 40px -12px rgba(0, 0, 0, 0.62);
 }
 
-/* Динамическое оформление панелей под цвет активного проекта (как шапка) */
+/* Деликатный акцент активного проекта без «неоновой» обводки всей панели */
 .project-themed-panel {
-    border-color: var(--proj-accent-border) !important;
-    box-shadow: 0 16px 38px -8px rgba(0, 0, 0, 0.68), 0 0 22px -6px var(--proj-accent-glow) !important;
+    border-color: rgba(255, 255, 255, 0.12) !important;
+    box-shadow:
+        inset 0 1px 0 var(--proj-accent-border),
+        0 20px 44px -12px rgba(0, 0, 0, 0.68) !important;
     transition: border-color 0.3s ease, box-shadow 0.3s ease;
 }
 .proj-badge-accent {
@@ -368,10 +477,1552 @@ input[type="range"].telemetry-slider::-moz-range-thumb {
     border: 1px solid var(--proj-accent-border) !important;
     color: var(--proj-accent-text) !important;
 }
+.filter-tab {
+    border: 1px solid transparent;
+}
 .filter-tab.filter-active {
-    background-color: var(--proj-accent) !important;
-    color: #020617 !important;
-    box-shadow: 0 2px 10px var(--proj-accent-glow);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--proj-accent, #10b981) 27%, transparent), color-mix(in srgb, var(--proj-accent, #10b981) 14%, transparent)) !important;
+    border-color: var(--proj-accent-border) !important;
+    color: #ffffff !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 4px 12px rgba(0, 0, 0, 0.24);
+}
+
+/* Чистые строки списка объектов в стиле Apple Maps */
+.facility-row {
+    background: rgba(255, 255, 255, 0.025);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.15s ease;
+}
+.facility-row:hover {
+    background: rgba(255, 255, 255, 0.07);
+    border-color: rgba(255, 255, 255, 0.14);
+}
+.facility-row.is-active {
+    background: linear-gradient(180deg, color-mix(in srgb, var(--proj-accent, #10b981) 27%, transparent), color-mix(in srgb, var(--proj-accent, #10b981) 14%, transparent));
+    border-color: var(--proj-accent-border);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 4px 12px rgba(0, 0, 0, 0.24);
+}
+/* Маленькая стеклянная кнопка-ссылка «Открыть сайт» в списке объектов — 1 в 1 как иконка в настройках */
+.sidebar-direct-link {
+    background: color-mix(in srgb, var(--proj-accent, #10b981) 20%, rgba(15, 23, 42, 0.58)) !important;
+    border: 1px solid var(--proj-accent-border) !important;
+    color: var(--proj-accent-text) !important;
+    box-shadow: none !important;
+}
+.sidebar-direct-link:hover {
+    background: color-mix(in srgb, var(--proj-accent, #10b981) 34%, rgba(15, 23, 42, 0.50)) !important;
+    border-color: var(--proj-accent) !important;
+    color: #ffffff !important;
+    box-shadow: none !important;
+}
+/* Обновлённая модалка «Ссылка временно недоступна» в едином стеклянном стиле */
+#link-fallback-modal .glass-panel {
+    border-top-color: var(--proj-accent-border);
+}
+#link-fallback-modal .glass-panel > div:first-child span:first-child {
+    background: color-mix(in srgb, var(--proj-accent, #10b981) 22%, rgba(15, 23, 42, 0.55));
+    border-color: var(--proj-accent-border);
+    color: var(--proj-accent-text);
+}
+#link-fallback-modal .apple-cta-btn {
+    background: linear-gradient(180deg, color-mix(in srgb, var(--proj-accent, #10b981) 38%, transparent), color-mix(in srgb, var(--proj-accent, #10b981) 20%, transparent)) !important;
+    border: 1px solid var(--proj-accent-border) !important;
+    color: #ffffff !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 6px 16px rgba(0, 0, 0, 0.26) !important;
+}
+#link-fallback-modal .apple-cta-btn:hover {
+    background: linear-gradient(180deg, color-mix(in srgb, var(--proj-accent, #10b981) 48%, transparent), color-mix(in srgb, var(--proj-accent, #10b981) 26%, transparent)) !important;
+    border-color: var(--proj-accent) !important;
+}
+#link-fb-search:hover,
+#link-fb-open:hover {
+    background: var(--proj-accent-soft) !important;
+    border-color: var(--proj-accent-border) !important;
+    color: #ffffff !important;
+}
+/* Двойные подвкладки карточки объекта (Чайво/Ястреб, Завод СПГ/ТОН) — фирменный стеклянный градиент */
+.card-subtab-btn.is-active {
+    background: linear-gradient(180deg, color-mix(in srgb, var(--proj-accent, #10b981) 27%, transparent), color-mix(in srgb, var(--proj-accent, #10b981) 14%, transparent)) !important;
+    border-color: var(--proj-accent-border) !important;
+    color: #ffffff !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 4px 12px rgba(0, 0, 0, 0.24);
+}
+.facility-row.search-kbd-focus {
+    background: rgba(255, 255, 255, 0.11);
+    border-color: rgba(255, 255, 255, 0.28);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+mark.search-hl {
+    background: color-mix(in srgb, var(--proj-accent, #34d399) 32%, transparent);
+    color: #ffffff;
+    border-radius: 3px;
+    padding: 0 2px;
+}
+
+/* Быстрые чипы-подсказки поиска и бейдж автоисправления */
+.search-quick-chips {
+    display: none;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 8px;
+}
+.search-quick-chips.is-visible {
+    display: flex;
+}
+.search-quick-chip {
+    font-size: 10.5px;
+    font-weight: 500;
+    line-height: 1.2;
+    padding: 4px 8px;
+    border-radius: 999px;
+    color: #cbd5e1;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    cursor: pointer;
+    transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+.search-quick-chip:hover {
+    color: #ffffff;
+    background: color-mix(in srgb, var(--proj-accent, #34d399) 18%, rgba(255, 255, 255, 0.08));
+    border-color: color-mix(in srgb, var(--proj-accent, #34d399) 48%, rgba(255, 255, 255, 0.2));
+}
+.search-mode-badge {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 9px;
+    margin-bottom: 4px;
+    border-radius: 9px;
+    font-size: 10px;
+    font-weight: 500;
+    color: #cbd5e1;
+    background: color-mix(in srgb, var(--proj-accent, #34d399) 10%, rgba(15, 23, 42, 0.65));
+    border: 1px solid color-mix(in srgb, var(--proj-accent, #34d399) 28%, rgba(255, 255, 255, 0.08));
+}
+.search-mode-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    flex-shrink: 0;
+    background: var(--proj-accent, #34d399);
+    box-shadow: 0 0 8px var(--proj-accent, #34d399);
+}
+
+/* Мягкая подсветка 3D-маркера на карте при предпросмотре из поиска (без изменения transform) */
+.search-preview-highlight {
+    z-index: 45 !important;
+    filter: brightness(1.22) drop-shadow(0 0 12px color-mix(in srgb, var(--proj-accent, #34d399) 75%, #ffffff));
+}
+.search-preview-highlight .marker-pill,
+.search-preview-highlight .nature-pill {
+    border-color: rgba(255, 255, 255, 0.72) !important;
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--proj-accent, #34d399) 45%, transparent), 0 8px 22px rgba(0, 0, 0, 0.55) !important;
+}
+
+/* Плавное раскрытие/сворачивание левой и правой выдвижных 320px колонок на ПК */
+#brand-chevron {
+    transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), color 0.2s ease;
+}
+body:not(.sidebar-collapsed) #brand-chevron {
+    transform: rotate(180deg);
+    color: #ffffff;
+}
+.header-tool-active {
+    background: rgba(255, 255, 255, 0.14) !important;
+    color: #ffffff !important;
+}
+
+@media (min-width: 768px) {
+    body:not(.force-mobile) #sidebar-panel {
+        transition: opacity 0.24s cubic-bezier(0.22, 1, 0.36, 1), transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.24s ease;
+    }
+    body:not(.force-mobile).sidebar-collapsed #sidebar-panel {
+        opacity: 0;
+        transform: translateY(-10px) scale(0.985);
+        visibility: hidden;
+        pointer-events: none;
+    }
+
+    /* Выдвижная правая колонка «Настройки» (344px на md, 364px на lg+ — зеркало шапки) */
+    body:not(.force-mobile) .desktop-dropdown-drawer {
+        position: absolute !important;
+        inset: auto !important;
+        top: 0 !important;
+        right: 0 !important;
+        width: 344px !important;
+        max-height: 100% !important;
+        padding: 0 !important;
+        background: transparent !important;
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+        display: flex !important;
+        align-items: flex-start !important;
+        justify-content: flex-start !important;
+        opacity: 0;
+        transform: translateY(-10px) scale(0.985);
+        visibility: hidden;
+        pointer-events: none;
+        transition: opacity 0.24s cubic-bezier(0.22, 1, 0.36, 1), transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.24s ease;
+    }
+    body:not(.force-mobile) .desktop-dropdown-drawer.drawer-open {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+        visibility: visible;
+        pointer-events: auto;
+    }
+    body:not(.force-mobile) .desktop-dropdown-drawer > .glass-panel {
+        width: 100% !important;
+        max-width: 344px !important;
+        max-height: calc(100dvh - 104px) !important;
+        border-radius: 20px !important;
+    }
+}
+@media (min-width: 1024px) {
+    body:not(.force-mobile) .desktop-dropdown-drawer,
+    body:not(.force-mobile) .desktop-dropdown-drawer > .glass-panel {
+        width: 364px !important;
+        max-width: 364px !important;
+    }
+}
+
+body.force-desktop #sidebar-panel {
+    transition: opacity 0.24s cubic-bezier(0.22, 1, 0.36, 1), transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.24s ease;
+}
+body.force-desktop.sidebar-collapsed #sidebar-panel {
+    opacity: 0 !important;
+    transform: translateY(-10px) scale(0.985) !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+}
+body.force-desktop .desktop-dropdown-drawer {
+    position: absolute !important;
+    inset: auto !important;
+    top: 0 !important;
+    right: 0 !important;
+    width: 356px !important;
+    max-height: 100% !important;
+    padding: 0 !important;
+    background: transparent !important;
+    backdrop-filter: none !important;
+    display: flex !important;
+    opacity: 0;
+    transform: translateY(-10px) scale(0.985);
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity 0.24s cubic-bezier(0.22, 1, 0.36, 1), transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.24s ease;
+}
+body.force-desktop .desktop-dropdown-drawer.drawer-open {
+    opacity: 1 !important;
+    transform: translateY(0) scale(1) !important;
+    visibility: visible !important;
+    pointer-events: auto !important;
+}
+body.force-desktop .desktop-dropdown-drawer > .glass-panel {
+    width: 100% !important;
+    max-width: 356px !important;
+    max-height: calc(100dvh - 104px) !important;
+    border-radius: 20px !important;
+}
+
+/* =========================================================================
+   ПОЛНОФОРМАТНОЕ ОКНО СВОДКИ ПРОЕКТА (ДОСЬЕ / БАЗА ЗНАНИЙ)
+   Строго по центру, симметрично сверху/снизу/по бокам, с лёгким размытием 3D-карты
+   ========================================================================= */
+#canvas-container,
+#markers-layer {
+    transition: filter 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+body.proj-info-open #canvas-container,
+body.proj-info-open #markers-layer {
+    filter: blur(5.5px) brightness(0.74);
+}
+
+#project-info-modal {
+    transition: left 0.26s cubic-bezier(0.22, 1, 0.36, 1), right 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+/* Единый нейтральный цвет стекла .glass-panel — точно такой же, как у Инфраструктуры и Настроек */
+#project-info-modal > .glass-panel {
+    background: rgba(12, 17, 26, 0.78);
+    backdrop-filter: blur(22px) saturate(165%);
+    -webkit-backdrop-filter: blur(22px) saturate(165%);
+}
+#project-info-modal .proj-dossier-body {
+    container-type: inline-size;
+}
+#project-info-modal .proj-dossier-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-height: 100%;
+}
+#project-info-modal .proj-dossier-grid .dossier-chapters-box {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+}
+#project-info-modal .proj-dossier-grid .dossier-chapters-box .dossier-overview-gallery {
+    flex: 1 1 auto;
+}
+#project-info-modal #proj-info-desc {
+    font-size: 13.5px;
+    line-height: 1.66;
+}
+#project-info-modal #proj-info-facts {
+    font-size: 13.5px;
+    line-height: 1.62;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+#project-info-modal .proj-dossier-grid.hidden,
+#project-info-modal #proj-dossier-tab-view.hidden,
+#project-info-modal .proj-dossier-tabs.hidden {
+    display: none !important;
+}
+#project-info-modal .proj-dossier-columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    align-items: stretch;
+}
+#project-info-modal .proj-dossier-col-main,
+#project-info-modal .proj-dossier-col-side {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+}
+#project-info-modal .proj-dossier-col-main > .proj-dossier-card,
+#project-info-modal .proj-dossier-col-side > .proj-dossier-card {
+    flex: 1 1 auto;
+}
+#project-info-modal .proj-dossier-card {
+    background: rgba(255, 255, 255, 0.035);
+    border: 1px solid rgba(255, 255, 255, 0.085);
+    border-radius: 16px;
+    padding: 16px 18px;
+}
+#project-info-modal .proj-dossier-card-title {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #94a3b8;
+    margin-bottom: 10px;
+}
+#project-info-modal .proj-dossier-media-slot {
+    background: linear-gradient(135deg, color-mix(in srgb, var(--proj-accent, #34d399) 7%, rgba(255, 255, 255, 0.025)), rgba(12, 17, 26, 0.36));
+    border: 1px dashed color-mix(in srgb, var(--proj-accent, #34d399) 34%, rgba(255, 255, 255, 0.14));
+    border-radius: 16px;
+    padding: 14px 16px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+#project-info-modal .proj-dossier-media-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: color-mix(in srgb, var(--proj-accent, #34d399) 14%, rgba(255, 255, 255, 0.04));
+    border: 1px solid color-mix(in srgb, var(--proj-accent, #34d399) 32%, rgba(255, 255, 255, 0.1));
+    color: var(--proj-accent, #34d399);
+}
+#project-info-modal #proj-info-metrics {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 10px;
+}
+#project-info-modal .proj-dossier-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+}
+#project-info-modal .proj-header-site-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 13px;
+    border-radius: 11px;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #e2e8f0;
+    background: rgba(255, 255, 255, 0.055);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+#project-info-modal .proj-header-site-btn:hover {
+    color: #ffffff;
+    background: color-mix(in srgb, var(--proj-accent, #34d399) 16%, rgba(255, 255, 255, 0.08));
+    border-color: color-mix(in srgb, var(--proj-accent, #34d399) 48%, rgba(255, 255, 255, 0.18));
+}
+@media (max-width: 639px) {
+    #project-info-modal .proj-header-site-btn {
+        display: none;
+    }
+}
+#project-info-modal .proj-dossier-footer-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+#project-info-modal .proj-dossier-footer-meta {
+    flex: 1 1 320px;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+#project-info-modal .proj-dossier-start-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 16px;
+    border-radius: 12px;
+    font-size: 12px;
+    font-weight: 700;
+    color: #ffffff;
+    background: color-mix(in srgb, var(--proj-accent, #34d399) 24%, rgba(15, 23, 42, 0.72));
+    border: 1px solid color-mix(in srgb, var(--proj-accent, #34d399) 55%, rgba(255, 255, 255, 0.16));
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
+}
+#project-info-modal .proj-dossier-start-btn:hover {
+    background: color-mix(in srgb, var(--proj-accent, #34d399) 34%, rgba(15, 23, 42, 0.8));
+    border-color: color-mix(in srgb, var(--proj-accent, #34d399) 75%, rgba(255, 255, 255, 0.25));
+    transform: translateY(-1px);
+}
+#project-info-modal .proj-dossier-start-btn.hidden {
+    display: none !important;
+}
+#project-info-modal .proj-metric-card {
+    background: rgba(255, 255, 255, 0.042);
+    border: 1px solid rgba(255, 255, 255, 0.085);
+    border-left: 2.5px solid color-mix(in srgb, var(--proj-accent, #34d399) 62%, transparent);
+    border-radius: 14px;
+    padding: 11px 14px;
+    transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+#project-info-modal .proj-metric-card:hover {
+    background: rgba(255, 255, 255, 0.068);
+    border-color: color-mix(in srgb, var(--proj-accent, #34d399) 38%, rgba(255, 255, 255, 0.14));
+}
+
+@container (min-width: 660px) {
+    #project-info-modal .proj-dossier-columns {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 16px;
+    }
+    #project-info-modal #proj-info-metrics {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 10px;
+    }
+}
+@container (min-width: 1040px) {
+    #project-info-modal #proj-info-metrics {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        gap: 10px;
+    }
+    #project-info-modal .proj-metric-card {
+        padding: 10px 12px;
+    }
+}
+
+@keyframes projDossierSwapIn {
+    0% { opacity: 0.35; transform: translate3d(0, 6px, 0); }
+    100% { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+#project-info-modal .proj-dossier-swap {
+    animation: projDossierSwapIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* === Расширенное учебное досье внутри #project-info-modal === */
+#project-info-modal .proj-dossier-tabs {
+    display: flex;
+    align-items: stretch;
+    gap: 6px;
+    padding: 10px 22px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    background: rgba(12, 17, 26, 0.36);
+    overflow-x: auto;
+    scrollbar-width: none;
+    flex-shrink: 0;
+}
+#project-info-modal .proj-dossier-tabs::-webkit-scrollbar {
+    display: none;
+}
+#project-info-modal .proj-dossier-tab-btn {
+    flex: 1 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 7px 11px;
+    border-radius: 10px;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #94a3b8;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.085);
+    cursor: pointer;
+    transition: color 0.18s ease, background-color 0.18s ease, border-color 0.18s ease;
+    white-space: nowrap;
+}
+#project-info-modal .proj-dossier-tab-btn:hover {
+    color: #f1f5f9;
+    background: rgba(255, 255, 255, 0.09);
+    border-color: rgba(255, 255, 255, 0.16);
+}
+#project-info-modal .proj-dossier-tab-btn.active {
+    color: #ffffff;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--proj-accent, #10b981) 27%, transparent), color-mix(in srgb, var(--proj-accent, #10b981) 14%, transparent));
+    border-color: var(--proj-accent-border);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 4px 12px rgba(0, 0, 0, 0.24);
+}
+
+/* Карточки-главы на вкладке «Обзор» (симметричная сетка 3×2 на широком экране) */
+#project-info-modal .dossier-chapters-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    align-items: stretch;
+}
+@container (min-width: 500px) {
+    #project-info-modal .dossier-chapters-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+@container (min-width: 740px) {
+    #project-info-modal .dossier-chapters-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 12px;
+    }
+}
+#project-info-modal .dossier-chapter-tile {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    text-align: left;
+    padding: 12px 14px;
+    border-radius: 13px;
+    background: rgba(255, 255, 255, 0.035);
+    border: 1px solid rgba(255, 255, 255, 0.085);
+    cursor: pointer;
+    transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
+}
+#project-info-modal .dossier-chapter-tile:hover {
+    background: color-mix(in srgb, var(--proj-accent, #f97316) 11%, rgba(255, 255, 255, 0.05));
+    border-color: color-mix(in srgb, var(--proj-accent, #f97316) 44%, rgba(255, 255, 255, 0.16));
+    transform: translateY(-1px);
+}
+#project-info-modal .dossier-chapter-tile-head {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin-bottom: 6px;
+}
+#project-info-modal .dossier-chapter-num {
+    font-size: 10px;
+    font-weight: 800;
+    padding: 2px 6px;
+    border-radius: 6px;
+    color: var(--proj-accent, #f97316);
+    background: color-mix(in srgb, var(--proj-accent, #f97316) 15%, rgba(255, 255, 255, 0.04));
+    border: 1px solid color-mix(in srgb, var(--proj-accent, #f97316) 32%, transparent);
+    flex-shrink: 0;
+}
+#project-info-modal .dossier-chapter-title {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #f8fafc;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+#project-info-modal .dossier-chapter-arrow {
+    color: #64748b;
+    transition: transform 0.18s ease, color 0.18s ease;
+}
+#project-info-modal .dossier-chapter-tile:hover .dossier-chapter-arrow {
+    color: var(--proj-accent, #f97316);
+    transform: translateX(2px);
+}
+#project-info-modal .dossier-chapter-desc {
+    font-size: 11.5px;
+    line-height: 1.54;
+    color: #94a3b8;
+    margin: 0;
+    text-wrap: pretty;
+}
+
+/* Лента 4 ключевых кадров на вкладке «Обзор» */
+#project-info-modal .dossier-overview-gallery {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+@container (min-width: 680px) {
+    #project-info-modal .dossier-overview-gallery {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 12px;
+    }
+}
+#project-info-modal .dossier-ov-photo-tile {
+    position: relative;
+    aspect-ratio: 16 / 10;
+    min-height: 185px;
+    height: 100%;
+    width: 100%;
+    border-radius: 13px;
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: #0b1018;
+    padding: 0;
+    cursor: zoom-in;
+    transition: border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+}
+#project-info-modal .dossier-ov-photo-tile:hover {
+    border-color: color-mix(in srgb, var(--proj-accent, #f97316) 58%, rgba(255, 255, 255, 0.28));
+    transform: translateY(-2px);
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.32);
+}
+#project-info-modal .dossier-ov-photo-tile img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+#project-info-modal .dossier-ov-photo-tile:hover img {
+    transform: scale(1.06);
+}
+#project-info-modal .dossier-ov-photo-label {
+    display: block;
+    font-size: 12px;
+    font-weight: 700;
+    color: #ffffff;
+    line-height: 1.3;
+}
+#project-info-modal .dossier-ov-photo-sub {
+    display: block;
+    margin-top: 2px;
+    font-size: 10.5px;
+    font-weight: 500;
+    color: #cbd5e1;
+    line-height: 1.3;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+#project-info-modal .dossier-ov-photo-caption {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    padding: 36px 12px 11px;
+    background: linear-gradient(to top, rgba(5, 9, 16, 0.96) 0%, rgba(5, 9, 16, 0.78) 54%, rgba(5, 9, 16, 0) 100%);
+    font-size: 11px;
+    font-weight: 700;
+    color: #f8fafc;
+    text-align: left;
+    line-height: 1.25;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75);
+}
+
+/* Верхние ключевые цифры тематической вкладки (в 1 ровный ряд 3×1 или 4×1) */
+#project-info-modal .dossier-hero-metrics {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+}
+@container (min-width: 560px) {
+    #project-info-modal .dossier-hero-metrics {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+}
+@container (min-width: 860px) {
+    #project-info-modal .dossier-hero-metrics {
+        grid-template-columns: repeat(var(--hero-cols, 3), minmax(0, 1fr));
+        gap: 10px;
+    }
+}
+
+/* Журнальный 2-колоночный верх главы: слева «Главное за 15 секунд», справа компактные иллюстрации */
+#project-info-modal .dossier-top-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+    align-items: stretch;
+}
+@container (min-width: 960px) {
+    #project-info-modal .dossier-top-split:not(.dossier-top-split-single) {
+        grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+        gap: 14px;
+    }
+}
+#project-info-modal .dossier-top-split > .dossier-lead-bar,
+#project-info-modal .dossier-top-split > .dossier-photos-block {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+}
+#project-info-modal .dossier-top-split > .dossier-lead-bar .dossier-map-links {
+    margin-top: auto;
+    padding-top: 6px;
+}
+
+/* Контейнер тематической вкладки */
+#project-info-modal .dossier-section-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-height: 100%;
+}
+#project-info-modal .dossier-lead-bar {
+    background: linear-gradient(135deg, color-mix(in srgb, var(--proj-accent, #f97316) 9%, rgba(255, 255, 255, 0.03)), rgba(12, 17, 26, 0.36));
+    border: 1px solid color-mix(in srgb, var(--proj-accent, #f97316) 28%, rgba(255, 255, 255, 0.1));
+    border-radius: 16px;
+    padding: 15px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+}
+#project-info-modal .dossier-lead-text {
+    font-size: 13.5px;
+    line-height: 1.64;
+    color: #e2e8f0;
+    margin: 0;
+    text-wrap: pretty;
+}
+#project-info-modal .dossier-map-links {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 7px;
+}
+#project-info-modal .dossier-map-links-label {
+    font-size: 10.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #94a3b8;
+    margin-right: 2px;
+}
+#project-info-modal .dossier-map-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 10px;
+    border-radius: 9px;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #f8fafc;
+    background: color-mix(in srgb, var(--proj-accent, #f97316) 16%, rgba(255, 255, 255, 0.05));
+    border: 1px solid color-mix(in srgb, var(--proj-accent, #f97316) 40%, rgba(255, 255, 255, 0.14));
+    cursor: pointer;
+    transition: background-color 0.18s ease, transform 0.15s ease;
+}
+#project-info-modal .dossier-map-btn:hover {
+    background: color-mix(in srgb, var(--proj-accent, #f97316) 28%, rgba(255, 255, 255, 0.08));
+    transform: translateY(-1px);
+}
+#project-info-modal .dossier-cards-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+#project-info-modal .dossier-topic-card {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+#project-info-modal .dossier-topic-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+#project-info-modal .dossier-topic-title {
+    font-size: 14.5px;
+    font-weight: 700;
+    color: #ffffff;
+    margin: 0;
+}
+#project-info-modal .dossier-topic-badge {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    padding: 3px 8px;
+    border-radius: 7px;
+    color: var(--proj-accent, #f97316);
+    background: color-mix(in srgb, var(--proj-accent, #f97316) 14%, rgba(255, 255, 255, 0.04));
+    border: 1px solid color-mix(in srgb, var(--proj-accent, #f97316) 30%, transparent);
+}
+#project-info-modal .dossier-topic-summary {
+    font-size: 13.5px;
+    line-height: 1.66;
+    color: #cbd5e1;
+    margin: 0;
+    text-wrap: pretty;
+}
+#project-info-modal .dossier-inline-metrics {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 10px;
+}
+#project-info-modal .dossier-bullets {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-size: 12.5px;
+    line-height: 1.58;
+    color: #e2e8f0;
+}
+#project-info-modal .dossier-bullets li {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+}
+#project-info-modal .dossier-bullet-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 9999px;
+    margin-top: 7px;
+    flex-shrink: 0;
+    background: var(--proj-accent, #f97316);
+}
+
+/* Таблицы досье */
+#project-info-modal .dossier-table-wrap {
+    overflow-x: auto;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.085);
+    background: rgba(12, 17, 26, 0.42);
+}
+#project-info-modal .dossier-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12.5px;
+    line-height: 1.52;
+    color: #e2e8f0;
+}
+#project-info-modal .dossier-table th {
+    text-align: left;
+    font-size: 10.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #94a3b8;
+    background: rgba(255, 255, 255, 0.045);
+    padding: 9px 12px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+    white-space: nowrap;
+}
+#project-info-modal .dossier-table td {
+    padding: 8px 12px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.055);
+    vertical-align: top;
+}
+#project-info-modal .dossier-table tbody tr:last-child td {
+    border-bottom: none;
+}
+#project-info-modal .dossier-table tbody tr:hover td {
+    background: rgba(255, 255, 255, 0.03);
+}
+
+/* Раскрывающиеся блоки «Подробнее…» */
+#project-info-modal .dossier-details {
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    background: rgba(255, 255, 255, 0.025);
+    overflow: hidden;
+}
+#project-info-modal .dossier-details[open] {
+    border-color: color-mix(in srgb, var(--proj-accent, #f97316) 36%, rgba(255, 255, 255, 0.14));
+    background: rgba(255, 255, 255, 0.04);
+}
+#project-info-modal .dossier-details-summary {
+    list-style: none;
+    cursor: pointer;
+    padding: 10px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 12px;
+    font-weight: 600;
+    color: color-mix(in srgb, var(--proj-accent, #f97316) 72%, #ffffff);
+    user-select: none;
+    transition: background-color 0.16s ease;
+}
+#project-info-modal .dossier-details-summary::-webkit-details-marker {
+    display: none;
+}
+#project-info-modal .dossier-details-summary:hover {
+    background: rgba(255, 255, 255, 0.04);
+}
+#project-info-modal .dossier-details-chevron {
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+#project-info-modal .dossier-details[open]:not([data-anim-state="closing"]) > .dossier-details-summary .dossier-details-chevron,
+#project-info-modal .dossier-topic-accordion[open]:not([data-anim-state="closing"]) > .dossier-topic-acc-summary .dossier-details-chevron,
+#project-info-modal .dossier-glossary-card[open]:not([data-anim-state="closing"]) > .dossier-glossary-summary .dossier-details-chevron,
+#project-info-modal .dossier-source-accordion[open]:not([data-anim-state="closing"]) > .dossier-source-acc-summary .dossier-details-chevron {
+    transform: rotate(180deg);
+}
+#project-info-modal .dossier-details,
+#project-info-modal .dossier-topic-accordion,
+#project-info-modal .dossier-glossary-card,
+#project-info-modal .dossier-source-accordion {
+    transition: border-color 0.24s ease, background-color 0.24s ease;
+}
+#project-info-modal .dossier-details-meta {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+#project-info-modal .dossier-details-pill {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    padding: 3px 8px;
+    border-radius: 7px;
+    color: var(--proj-accent, #f97316);
+    background: color-mix(in srgb, var(--proj-accent, #f97316) 14%, rgba(255, 255, 255, 0.04));
+    border: 1px solid color-mix(in srgb, var(--proj-accent, #f97316) 30%, transparent);
+    white-space: nowrap;
+}
+#project-info-modal .dossier-topic-accordion {
+    padding: 0;
+    overflow: hidden;
+}
+#project-info-modal .dossier-topic-accordion[open] {
+    border-color: color-mix(in srgb, var(--proj-accent, #f97316) 34%, rgba(255, 255, 255, 0.14));
+}
+#project-info-modal .dossier-topic-acc-summary {
+    list-style: none;
+    cursor: pointer;
+    padding: 15px 18px;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 14px;
+    transition: background-color 0.16s ease;
+}
+#project-info-modal .dossier-topic-acc-summary::-webkit-details-marker {
+    display: none;
+}
+#project-info-modal .dossier-topic-acc-summary:hover {
+    background: rgba(255, 255, 255, 0.03);
+}
+#project-info-modal .dossier-topic-acc-sub {
+    margin-top: 5px;
+    font-size: 12.5px;
+    line-height: 1.55;
+    color: #94a3b8;
+    text-wrap: pretty;
+}
+#project-info-modal .dossier-topic-acc-body {
+    padding: 0 18px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    border-top: 1px solid rgba(255, 255, 255, 0.07);
+    padding-top: 14px;
+}
+#project-info-modal .dossier-details-body {
+    padding: 2px 14px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+    font-size: 12.5px;
+    line-height: 1.62;
+    color: #cbd5e1;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+#project-info-modal .dossier-detail-item {
+    padding-top: 8px;
+}
+#project-info-modal .dossier-detail-heading {
+    font-size: 12px;
+    font-weight: 700;
+    color: #f1f5f9;
+    margin-bottom: 4px;
+}
+#project-info-modal .dossier-details-body p {
+    margin: 0;
+}
+
+/* Карточки фотографий в правой колонке журнального верха: компактное превью слева + описание справа */
+#project-info-modal .dossier-photos-block {
+    background: rgba(255, 255, 255, 0.032);
+    border: 1px solid rgba(255, 255, 255, 0.085);
+    border-radius: 16px;
+    padding: 14px 16px;
+}
+#project-info-modal .dossier-photos-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    flex: 1 1 auto;
+    align-content: stretch;
+}
+#project-info-modal .dossier-photo-card {
+    margin: 0;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    padding: 11px 12px;
+    border-radius: 13px;
+    background: rgba(12, 17, 26, 0.46);
+    border: 1px solid rgba(255, 255, 255, 0.085);
+}
+#project-info-modal .dossier-photo-main {
+    flex: 1 1 auto;
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+}
+#project-info-modal .dossier-photo-thumb-btn {
+    position: relative;
+    flex: 0 0 124px;
+    width: 124px;
+    height: 82px;
+    border-radius: 9px;
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: #0b1018;
+    padding: 0;
+    cursor: zoom-in;
+}
+#project-info-modal .dossier-photo-thumb {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: transform 0.24s ease;
+}
+#project-info-modal .dossier-photo-thumb-btn:hover .dossier-photo-thumb {
+    transform: scale(1.06);
+}
+#project-info-modal .dossier-photo-zoom-badge {
+    position: absolute;
+    right: 6px;
+    bottom: 6px;
+    width: 24px;
+    height: 24px;
+    border-radius: 7px;
+    background: rgba(12, 17, 26, 0.78);
+    color: #e2e8f0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+}
+#project-info-modal .dossier-photo-desc-wrap {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+#project-info-modal .dossier-photo-desc {
+    margin: 0;
+    font-size: 12.5px;
+    line-height: 1.58;
+    color: #cbd5e1;
+    text-wrap: pretty;
+}
+#project-info-modal .dossier-photo-footer {
+    margin-top: auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    padding-top: 9px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+#project-info-modal .dossier-photo-title {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #f1f5f9;
+}
+.dossier-photo-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+    font-weight: 600;
+    color: color-mix(in srgb, var(--proj-accent, #f97316) 78%, #ffffff);
+    text-decoration: none;
+    transition: opacity 0.16s ease;
+}
+.dossier-photo-link:hover {
+    text-decoration: underline;
+    opacity: 0.9;
+}
+
+/* Интерактивные термины и поповер */
+.dossier-term-chip {
+    display: inline;
+    padding: 0 2px;
+    margin: 0;
+    border: none;
+    border-bottom: 1px dashed color-mix(in srgb, var(--proj-accent, #f97316) 75%, #ffffff);
+    background: color-mix(in srgb, var(--proj-accent, #f97316) 11%, transparent);
+    border-radius: 4px;
+    color: #ffffff;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+}
+.dossier-term-chip:hover {
+    background: color-mix(in srgb, var(--proj-accent, #f97316) 24%, transparent);
+}
+.dossier-term-popover {
+    position: fixed;
+    z-index: 90;
+    width: min(340px, calc(100vw - 24px));
+    padding: 12px 14px;
+    border-radius: 14px;
+    background: rgba(9, 16, 30, 0.96);
+    border: 1px solid color-mix(in srgb, var(--proj-accent, #f97316) 45%, rgba(255, 255, 255, 0.18));
+    box-shadow: 0 18px 42px rgba(0, 0, 0, 0.65);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    color: #e2e8f0;
+}
+.dossier-term-pop-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 6px;
+}
+.dossier-term-pop-title {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #ffffff;
+    line-height: 1.35;
+}
+.dossier-term-pop-close {
+    width: 22px;
+    height: 22px;
+    border-radius: 9999px;
+    border: none;
+    background: rgba(255, 255, 255, 0.08);
+    color: #cbd5e1;
+    font-size: 15px;
+    line-height: 1;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+.dossier-term-pop-body {
+    font-size: 12px;
+    line-height: 1.55;
+    color: #cbd5e1;
+    margin-bottom: 8px;
+}
+.dossier-term-pop-more {
+    border: none;
+    background: none;
+    padding: 0;
+    font-size: 11px;
+    font-weight: 700;
+    color: color-mix(in srgb, var(--proj-accent, #f97316) 80%, #ffffff);
+    cursor: pointer;
+}
+.dossier-term-pop-more:hover {
+    text-decoration: underline;
+}
+
+/* Лайтбокс для увеличения фотографий */
+.dossier-lightbox {
+    position: fixed;
+    inset: 0;
+    z-index: 92;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+.dossier-lightbox-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(2, 6, 15, 0.82);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+}
+.dossier-lightbox-card {
+    position: relative;
+    z-index: 1;
+    max-width: min(980px, 94vw);
+    max-height: 90dvh;
+    border-radius: 18px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    background: rgba(10, 17, 30, 0.96);
+}
+.dossier-lightbox-close {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    z-index: 2;
+    width: 32px;
+    height: 32px;
+    border-radius: 9999px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    background: rgba(5, 10, 20, 0.78);
+    color: #ffffff;
+    font-size: 20px;
+    line-height: 1;
+    cursor: pointer;
+}
+.dossier-lightbox-img-wrap {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #040914;
+    padding: 12px;
+}
+.dossier-lightbox-img-wrap img {
+    max-width: 100%;
+    max-height: 74dvh;
+    object-fit: contain;
+    border-radius: 10px;
+}
+.dossier-lightbox-footer {
+    padding: 12px 16px;
+    border-top: 1px solid rgba(255, 255, 255, 0.09);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px 14px;
+}
+.dossier-lightbox-title {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #f8fafc;
+}
+
+/* Вкладка «Глоссарий и источники» */
+#project-info-modal .dossier-glossary-grid {
+    display: grid;
+    grid-template-columns: repeat(var(--dossier-cols, 1), minmax(0, 1fr));
+    gap: 10px;
+    align-items: start;
+}
+#project-info-modal .dossier-masonry-col {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+}
+#project-info-modal .dossier-glossary-card {
+    padding: 0;
+    border-radius: 12px;
+    background: rgba(12, 17, 26, 0.44);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    overflow: hidden;
+}
+#project-info-modal .dossier-glossary-card[open] {
+    border-color: color-mix(in srgb, var(--proj-accent, #f97316) 38%, rgba(255, 255, 255, 0.14));
+}
+#project-info-modal .dossier-glossary-summary {
+    list-style: none;
+    cursor: pointer;
+    padding: 11px 13px;
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    transition: background-color 0.15s ease;
+}
+#project-info-modal .dossier-glossary-summary::-webkit-details-marker {
+    display: none;
+}
+#project-info-modal .dossier-glossary-summary:hover {
+    background: rgba(255, 255, 255, 0.035);
+}
+#project-info-modal .dossier-glossary-num {
+    font-size: 10px;
+    font-weight: 800;
+    color: var(--proj-accent, #f97316);
+    margin-top: 3px;
+    flex-shrink: 0;
+}
+#project-info-modal .dossier-glossary-term {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #ffffff;
+    line-height: 1.35;
+}
+#project-info-modal .dossier-glossary-short {
+    margin-top: 3px;
+    font-size: 11.5px;
+    line-height: 1.45;
+    color: #94a3b8;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+#project-info-modal .dossier-glossary-card[open]:not([data-anim-state="closing"]) .dossier-glossary-short {
+    display: none;
+}
+#project-info-modal .dossier-glossary-def {
+    margin: 0;
+    padding: 9px 13px 12px 34px;
+    font-size: 12px;
+    line-height: 1.58;
+    color: #cbd5e1;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+#project-info-modal #proj-info-sources,
+#project-info-modal #proj-info-scale-note {
+    font-size: 11px;
+    line-height: 1.55;
+    text-wrap: pretty;
+}
+#project-info-modal .dossier-sources-grid {
+    display: grid;
+    grid-template-columns: repeat(var(--dossier-cols, 1), minmax(0, 1fr));
+    gap: 10px;
+    align-items: start;
+}
+@container (min-width: 720px) {
+    #project-info-modal #proj-info-sources,
+#project-info-modal #proj-info-scale-note {
+    font-size: 11px;
+    line-height: 1.55;
+    text-wrap: pretty;
+}
+}
+#project-info-modal .dossier-source-accordion {
+    border-radius: 12px;
+    background: rgba(12, 17, 26, 0.44);
+    border: 1px solid rgba(255, 255, 255, 0.085);
+    overflow: hidden;
+}
+#project-info-modal .dossier-source-accordion[open] {
+    border-color: color-mix(in srgb, var(--proj-accent, #f97316) 36%, rgba(255, 255, 255, 0.14));
+}
+#project-info-modal .dossier-source-acc-summary {
+    list-style: none;
+    cursor: pointer;
+    padding: 11px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    transition: background-color 0.15s ease;
+}
+#project-info-modal .dossier-source-acc-summary::-webkit-details-marker {
+    display: none;
+}
+#project-info-modal .dossier-source-acc-summary:hover {
+    background: rgba(255, 255, 255, 0.035);
+}
+#project-info-modal .dossier-source-group-title {
+    font-size: 12px;
+    font-weight: 700;
+    color: #f1f5f9;
+    margin: 0;
+}
+#project-info-modal .dossier-source-list {
+    list-style: none;
+    margin: 0;
+    padding: 10px 14px 12px;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+#project-info-modal .dossier-source-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 7px;
+    font-size: 11.5px;
+    line-height: 1.5;
+    color: #94a3b8;
+}
+#project-info-modal .dossier-source-num {
+    color: var(--proj-accent, #f97316);
+    font-weight: 700;
+    flex-shrink: 0;
+    min-width: 20px;
+}
+#project-info-modal .dossier-source-link {
+    color: var(--proj-accent-text, #6ee7b7);
+    font-weight: 600;
+    text-decoration: none;
+    border-bottom: 1px solid var(--proj-accent-border);
+    transition: color 0.16s ease, border-color 0.16s ease;
+}
+#project-info-modal .dossier-source-link:hover {
+    color: #ffffff;
+    border-bottom-color: var(--proj-accent);
+}
+#project-info-modal .dossier-source-note {
+    color: #94a3b8;
+}
+@media (max-width: 540px) {
+    #project-info-modal .dossier-photo-main {
+        flex-direction: column;
+    }
+    #project-info-modal .dossier-photo-thumb-btn {
+        width: 100%;
+        flex: none;
+        height: 150px;
+    }
+}
+
+/* ПК-режим: большое полноразмерное окно строго по центру между левой и правой панелями */
+@media (min-width: 768px) {
+    body:not(.force-mobile) #project-info-modal {
+        inset: auto !important;
+        top: var(--proj-modal-top, 82px) !important;
+        bottom: var(--proj-modal-bottom, 64px) !important;
+        left: var(--proj-modal-left, 20px) !important;
+        right: var(--proj-modal-right, 20px) !important;
+        padding: 0 !important;
+        z-index: 32 !important;
+        background: transparent !important;
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+        pointer-events: none !important;
+        align-items: stretch !important;
+        justify-content: center !important;
+    }
+    body:not(.force-mobile) #project-info-modal > .glass-panel {
+        width: 100% !important;
+        max-width: none !important;
+        height: 100% !important;
+        max-height: 100% !important;
+        border-radius: 20px !important;
+        pointer-events: auto !important;
+    }
+    body:not(.force-mobile) #project-info-modal #proj-info-title {
+        font-size: 1.35rem;
+        line-height: 1.25;
+    }
+    body:not(.force-mobile) #project-info-modal #proj-info-subtitle {
+        font-size: 0.8125rem;
+    }
+    body:not(.force-mobile) #project-info-modal #proj-info-desc {
+        font-size: 0.875rem;
+        line-height: 1.68;
+    }
+    body:not(.force-mobile) #project-info-modal #proj-info-facts {
+        font-size: 0.8125rem;
+        line-height: 1.6;
+    }
+}
+
+body.force-desktop #project-info-modal {
+    inset: auto !important;
+    top: var(--proj-modal-top, 82px) !important;
+    bottom: var(--proj-modal-bottom, 64px) !important;
+    left: var(--proj-modal-left, 396px) !important;
+    right: var(--proj-modal-right, 396px) !important;
+    padding: 0 !important;
+    z-index: 32 !important;
+    background: transparent !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    pointer-events: none !important;
+    align-items: stretch !important;
+    justify-content: center !important;
+}
+body.force-desktop #project-info-modal > .glass-panel {
+    width: 100% !important;
+    max-width: none !important;
+    height: 100% !important;
+    max-height: 100% !important;
+    border-radius: 20px !important;
+    pointer-events: auto !important;
+}
+
+/* Мобильный режим: .desktop-dropdown-drawer ведёт себя как обычное модальное окно поверх экрана */
+@media (max-width: 767px) {
+    .desktop-dropdown-drawer:not(.drawer-open) {
+        display: none !important;
+    }
+    .desktop-dropdown-drawer.drawer-open {
+        display: flex !important;
+    }
+}
+body.force-mobile .desktop-dropdown-drawer:not(.drawer-open) {
+    display: none !important;
+}
+body.force-mobile .desktop-dropdown-drawer.drawer-open {
+    display: flex !important;
+    position: fixed !important;
+    inset: 0 !important;
+    z-index: 59 !important;
+}
+
+/* Плавающий компас (Ориентир на Север) в правом нижнем углу — скрыт по умолчанию, включается в Настройках */
+#compass-floating-wrap {
+    position: fixed;
+    right: max(16px, env(safe-area-inset-right));
+    bottom: calc(82px + env(safe-area-inset-bottom));
+    z-index: 27;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transform: translateY(6px) scale(0.95);
+    transition: opacity 0.26s ease, visibility 0.26s ease, transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), bottom 0.25s ease;
+}
+body.show-compass:not(.cinema-mode):not(.intro-active-hud-hidden) #compass-floating-wrap {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: translateY(0) scale(1);
+}
+body.show-scale-bar #compass-floating-wrap {
+    bottom: calc(128px + env(safe-area-inset-bottom));
+}
+@media (min-width: 768px) {
+    body:not(.force-mobile) #compass-floating-wrap {
+        bottom: 20px;
+        right: 20px;
+    }
+    body:not(.force-mobile).show-scale-bar #compass-floating-wrap {
+        bottom: 66px;
+    }
+}
+body.force-desktop #compass-floating-wrap {
+    bottom: 20px !important;
+    right: 20px !important;
+}
+body.force-desktop.show-scale-bar #compass-floating-wrap {
+    bottom: 66px !important;
+}
+body.force-mobile #compass-floating-wrap {
+    bottom: calc(82px + env(safe-area-inset-bottom)) !important;
+    right: max(14px, env(safe-area-inset-right)) !important;
+}
+body.force-mobile.show-scale-bar #compass-floating-wrap {
+    bottom: calc(128px + env(safe-area-inset-bottom)) !important;
 }
 
 /* Мобильные отступы безопасной зоны */
@@ -394,10 +2045,10 @@ input[type="range"].telemetry-slider::-moz-range-thumb {
 /* Оптимизация производительности на телефоне: отключаем тяжёлый blur поверх 3D WebGL */
 @media (max-width: 767px) {
     .glass-panel {
-        background: rgba(8, 20, 38, 0.94);
+        background: rgba(12, 17, 26, 0.94);
         backdrop-filter: none !important;
         -webkit-backdrop-filter: none !important;
-        box-shadow: 0 10px 26px -6px rgba(0, 0, 0, 0.65);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 10px 26px -6px rgba(0, 0, 0, 0.65);
     }
 
     .mobile-sheet {
@@ -607,7 +2258,7 @@ body.intro-active-hud-hidden #hud-layout {
 #globe-canvas-wrap:active {
     cursor: grabbing;
 }
-#globe-sakhalin-pin {
+#globe-intro-overlay #globe-sakhalin-pin {
     position: absolute;
     top: 0;
     left: 0;
@@ -616,7 +2267,8 @@ body.intro-active-hud-hidden #hud-layout {
     cursor: pointer;
     user-select: none;
     will-change: transform, opacity;
-    transition: opacity 0.22s ease;
+    /* Только opacity — НИКАКОГО transition на transform, чтобы плашка не прилетала из левого угла и не отставала от планеты! */
+    transition: opacity 0.22s ease !important;
 }
 .globe-pin-btn {
     display: flex;
@@ -653,30 +2305,141 @@ body.intro-active-hud-hidden #hud-layout {
     border: 2px solid #fbbf24;
     animation: pulseRing 1.8s infinite ease-out;
 }
+.globe-mode-btn {
+    border: 1px solid transparent;
+}
 .globe-mode-btn.active-mode {
-    background: linear-gradient(135deg, #f59e0b, #fbbf24);
-    color: #020617;
-    box-shadow: 0 4px 14px rgba(251, 191, 36, 0.35);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--globe-accent, #10b981) 27%, transparent), color-mix(in srgb, var(--globe-accent, #10b981) 14%, transparent));
+    border-color: var(--globe-accent-border, rgba(52, 211, 153, 0.45));
+    color: #ffffff;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 4px 12px rgba(0, 0, 0, 0.24);
+}
+.globe-proj-btn.active-s2,
+.globe-proj-btn.active-s1,
+.globe-proj-btn.active-s3,
+.globe-proj-btn.active-shv {
+    color: #ffffff;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 4px 12px rgba(0, 0, 0, 0.24);
 }
 .globe-proj-btn.active-s2 {
-    background: rgba(251, 191, 36, 0.22);
-    border-color: rgba(251, 191, 36, 0.85);
-    color: #fef3c7;
+    background: linear-gradient(180deg, rgba(16, 185, 129, 0.27), rgba(16, 185, 129, 0.14));
+    border-color: rgba(52, 211, 153, 0.46);
 }
 .globe-proj-btn.active-s1 {
-    background: rgba(249, 115, 22, 0.24);
-    border-color: rgba(251, 146, 60, 0.85);
-    color: #ffedd5;
+    background: linear-gradient(180deg, rgba(249, 115, 22, 0.28), rgba(249, 115, 22, 0.14));
+    border-color: rgba(251, 146, 60, 0.48);
 }
 .globe-proj-btn.active-s3 {
-    background: rgba(6, 182, 212, 0.24);
-    border-color: rgba(56, 189, 248, 0.85);
-    color: #e0f2fe;
+    background: linear-gradient(180deg, rgba(56, 189, 248, 0.27), rgba(56, 189, 248, 0.14));
+    border-color: rgba(56, 189, 248, 0.48);
 }
 .globe-proj-btn.active-shv {
-    background: rgba(225, 29, 72, 0.24);
-    border-color: rgba(244, 63, 94, 0.85);
-    color: #ffe4e6;
+    background: linear-gradient(180deg, rgba(239, 68, 68, 0.28), rgba(239, 68, 68, 0.14));
+    border-color: rgba(248, 113, 113, 0.48);
+}
+#btn-globe-enter-main {
+    background: linear-gradient(180deg, color-mix(in srgb, var(--globe-accent, #10b981) 42%, transparent), color-mix(in srgb, var(--globe-accent, #10b981) 22%, transparent)) !important;
+    border: 1px solid var(--globe-accent-border, rgba(52, 211, 153, 0.52)) !important;
+    color: #ffffff !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 6px 16px rgba(0, 0, 0, 0.28) !important;
+}
+#btn-globe-enter-main:hover {
+    background: linear-gradient(180deg, color-mix(in srgb, var(--globe-accent, #10b981) 52%, transparent), color-mix(in srgb, var(--globe-accent, #10b981) 28%, transparent)) !important;
+    border-color: color-mix(in srgb, var(--globe-accent, #10b981) 72%, rgba(255, 255, 255, 0.2)) !important;
+}
+
+/* Стартовая шторка предзагрузки (скрывает первичный прогрев WebGL и PNG-эмблемы) */
+#app-preloader {
+    transition: opacity 0.48s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.48s ease;
+    pointer-events: auto;
+}
+#app-preloader.preloader-done {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+}
+.preloader-badge {
+    padding: 8px;
+    border-radius: 9999px;
+    background: rgba(12, 17, 26, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 18px 40px rgba(0, 0, 0, 0.55);
+}
+.preloader-bar {
+    width: 148px;
+    height: 3px;
+    border-radius: 9999px;
+    background: rgba(255, 255, 255, 0.1);
+    overflow: hidden;
+    position: relative;
+}
+.preloader-bar-fill {
+    position: absolute;
+    inset: 0;
+    width: 48%;
+    border-radius: 9999px;
+    background: linear-gradient(90deg, transparent, rgba(52, 211, 153, 0.9), rgba(125, 211, 252, 0.95), transparent);
+    animation: preloaderSlide 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+@keyframes preloaderSlide {
+    0% { transform: translateX(-110%); }
+    100% { transform: translateX(240%); }
+}
+body.app-booting .globe-top-bar,
+body.app-booting .globe-bottom-dock {
+    opacity: 0 !important;
+    animation: none !important;
+}
+
+/* Плавные анимации шапки, дока и кнопок стартового экрана глобуса */
+@keyframes globeBarDropIn {
+    from {
+        opacity: 0;
+        transform: translateY(-12px) scale(0.97);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+@keyframes globeDockRiseIn {
+    from {
+        opacity: 0;
+        transform: translateY(16px) scale(0.97);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+#globe-intro-overlay:not(.intro-hidden) .globe-top-bar {
+    animation: globeBarDropIn 0.48s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+#globe-intro-overlay:not(.intro-hidden) .globe-bottom-dock {
+    animation: globeDockRiseIn 0.52s cubic-bezier(0.22, 1, 0.36, 1) 0.06s both;
+}
+.globe-icon-btn,
+.globe-mode-btn,
+.globe-proj-btn {
+    transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.22s ease;
+}
+.globe-icon-btn:hover {
+    transform: translateY(-1px);
+}
+.globe-icon-btn:active,
+.globe-mode-btn:active,
+.globe-proj-btn:active {
+    transform: scale(0.94);
+}
+.globe-proj-btn:hover {
+    transform: translateY(-1px);
+    border-color: rgba(255, 255, 255, 0.22);
+}
+#btn-globe-enter-main:hover {
+    transform: translateY(-1px);
+}
+#btn-globe-enter-main:active {
+    transform: scale(0.975);
 }
 
 /* Принудительный режим «Телефон» (даже на широком экране ПК) */
@@ -691,7 +2454,7 @@ body.force-mobile #hud-layout header .flex.md\:hidden {
     display: flex !important;
 }
 body.force-mobile .glass-panel {
-    background: rgba(8, 20, 38, 0.94);
+    background: rgba(12, 17, 26, 0.94);
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
 }
@@ -766,25 +2529,26 @@ body.force-desktop #hud-layout header .hidden.md\:flex,
 body.force-desktop #hud-layout footer .hidden.md\:flex {
     display: flex !important;
 }
-body.force-desktop #btn-brand-title-card {
-    width: 320px !important;
-    max-width: 320px !important;
-    height: 52px !important;
+body.force-desktop #brand-left-group,
+body.force-desktop #right-controls-group {
+    width: 356px !important;
+    max-width: 356px !important;
+    height: 48px !important;
 }
 body.force-desktop #sidebar-panel {
     display: flex !important;
     position: relative !important;
-    width: 320px !important;
-    max-width: 320px !important;
+    width: 356px !important;
+    max-width: 356px !important;
     max-height: 100% !important;
-    border-radius: 1rem !important;
+    border-radius: 1.25rem !important;
 }
 body.force-desktop #detail-card {
     position: relative !important;
-    width: 336px !important;
-    max-width: 336px !important;
+    width: 356px !important;
+    max-width: 356px !important;
     max-height: 100% !important;
-    border-radius: 1rem !important;
+    border-radius: 1.25rem !important;
 }
 body.force-desktop #detail-card.sheet-collapsed {
     max-height: 100% !important;
@@ -854,19 +2618,20 @@ body.cinema-mode #markers-layer {
     gap: 8px;
     padding: 8px 14px;
     border-radius: 9999px;
-    background: rgba(7, 20, 38, 0.62);
-    border: 1px solid rgba(148, 163, 184, 0.35);
-    color: rgba(241, 245, 249, 0.92);
+    background: rgba(12, 17, 26, 0.78);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: rgba(241, 245, 249, 0.94);
     font-size: 12px;
-    font-weight: 700;
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
+    font-weight: 600;
+    backdrop-filter: blur(18px) saturate(150%);
+    -webkit-backdrop-filter: blur(18px) saturate(150%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 12px 28px rgba(0, 0, 0, 0.5);
     cursor: pointer;
     transition: opacity 0.25s ease, background-color 0.2s ease, transform 0.18s ease;
 }
 #cinema-exit-btn:hover {
-    background: rgba(15, 34, 62, 0.92);
-    border-color: rgba(251, 191, 36, 0.65);
+    background: rgba(20, 27, 40, 0.92);
+    border-color: rgba(255, 255, 255, 0.26);
     color: #ffffff;
 }
 body.cinema-mode #cinema-exit-btn {
@@ -879,10 +2644,10 @@ body.intro-active-hud-hidden #cinema-exit-btn {
     pointer-events: none !important;
 }
 
-/* Динамическая географическая шкала масштаба (в километрах) */
+/* Динамическая географическая шкала масштаба (скрыта по умолчанию, включается в Настройках) */
 #map-scale-bar {
     position: fixed;
-    right: max(14px, env(safe-area-inset-right));
+    right: max(16px, env(safe-area-inset-right));
     bottom: calc(82px + env(safe-area-inset-bottom));
     z-index: 26;
     pointer-events: none;
@@ -890,24 +2655,30 @@ body.intro-active-hud-hidden #cinema-exit-btn {
     display: flex;
     flex-direction: column;
     align-items: flex-end;
-    gap: 3px;
-    padding: 5px 9px 6px;
-    border-radius: 10px;
-    background: rgba(6, 18, 34, 0.68);
-    border: 1px solid rgba(148, 163, 184, 0.25);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
-    transition: opacity 0.45s ease, bottom 0.25s ease;
+    gap: 4px;
+    padding: 6px 10px 7px;
+    border-radius: 12px;
+    background: rgba(12, 17, 26, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.11);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.28s ease, visibility 0.28s ease, bottom 0.25s ease;
+}
+body.show-scale-bar:not(.cinema-mode):not(.intro-active-hud-hidden) #map-scale-bar {
+    opacity: 1;
+    visibility: visible;
 }
 @media (min-width: 768px) {
     body:not(.force-mobile) #map-scale-bar {
-        bottom: 58px;
-        right: 18px;
+        bottom: 20px;
+        right: 20px;
     }
 }
 body.force-desktop #map-scale-bar {
-    bottom: 58px !important;
-    right: 18px !important;
+    bottom: 20px !important;
+    right: 20px !important;
 }
 body.force-mobile #map-scale-bar {
     bottom: calc(82px + env(safe-area-inset-bottom)) !important;
@@ -915,52 +2686,53 @@ body.force-mobile #map-scale-bar {
 }
 #map-scale-label {
     font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    color: #e2e8f0;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    color: rgba(241, 245, 249, 0.9);
     line-height: 1;
     font-variant-numeric: tabular-nums;
 }
 #map-scale-line {
     height: 5px;
     width: 80px;
-    border-left: 2px solid #38bdf8;
-    border-right: 2px solid #38bdf8;
-    border-bottom: 2px solid #e2e8f0;
+    border-left: 1.5px solid rgba(255, 255, 255, 0.65);
+    border-right: 1.5px solid rgba(255, 255, 255, 0.65);
+    border-bottom: 1.5px solid rgba(255, 255, 255, 0.85);
     border-radius: 0 0 2px 2px;
     transition: width 0.16s ease-out;
 }
 
-/* Умная подсказка управления при первом влёте */
+/* Умная подсказка управления (висит до первого касания 3D-карты) */
 #controls-hint-toast {
     position: fixed;
     left: 50%;
-    bottom: calc(92px + env(safe-area-inset-bottom));
-    transform: translateX(-50%) translateY(14px);
+    bottom: calc(88px + env(safe-area-inset-bottom));
+    transform: translateX(-50%) translateY(10px);
     z-index: 48;
     pointer-events: none;
     opacity: 0;
     max-width: calc(100vw - 28px);
-    padding: 9px 15px;
+    padding: 8px 16px;
     border-radius: 9999px;
-    background: rgba(7, 20, 38, 0.90);
-    border: 1px solid rgba(56, 189, 248, 0.45);
-    box-shadow: 0 12px 32px rgba(2, 10, 24, 0.65);
-    color: #e2e8f0;
+    background: rgba(12, 17, 26, 0.78);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 14px 32px rgba(0, 0, 0, 0.55);
+    color: rgba(241, 245, 249, 0.9);
     font-size: 11px;
-    font-weight: 600;
+    font-weight: 500;
+    letter-spacing: 0.01em;
     text-align: center;
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
-    transition: opacity 0.4s ease, transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+    backdrop-filter: blur(18px) saturate(150%);
+    -webkit-backdrop-filter: blur(18px) saturate(150%);
+    transition: opacity 0.38s ease, transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
 }
 @media (min-width: 768px) {
     body:not(.force-mobile) #controls-hint-toast {
-        bottom: 62px;
+        bottom: 22px;
     }
 }
 body.force-desktop #controls-hint-toast {
-    bottom: 62px !important;
+    bottom: 22px !important;
 }
 #controls-hint-toast.visible {
     opacity: 1;
@@ -981,23 +2753,54 @@ body.force-desktop #controls-hint-toast {
     gap: 5px;
     padding: 3px 8px;
     border-radius: 9999px;
-    background: rgba(8, 22, 42, 0.84);
-    border: 1px solid rgba(251, 191, 36, 0.55);
-    color: #fef3c7;
+    background: rgba(12, 17, 26, 0.8);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: rgba(241, 245, 249, 0.92);
     font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 0.02em;
+    font-weight: 600;
+    letter-spacing: -0.01em;
     white-space: nowrap;
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 6px 16px rgba(0, 0, 0, 0.5);
     will-change: transform;
 }
 .fe-landmark-label-3d::before {
     content: '';
-    width: 6px;
-    height: 6px;
+    width: 5px;
+    height: 5px;
     border-radius: 9999px;
-    background: #fbbf24;
-    box-shadow: 0 0 8px #fbbf24;
+    background: #94a3b8;
+    flex-shrink: 0;
+}
+
+/* Метки природных памятников Дальнего Востока (появляются при приближении, если включён слой природы) */
+.nature-marker-3d {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 9;
+    pointer-events: none;
+    user-select: none;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 8px;
+    border-radius: 9999px;
+    background: rgba(10, 22, 18, 0.78);
+    border: 1px solid rgba(52, 211, 153, 0.32);
+    color: rgba(236, 253, 245, 0.94);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 6px 16px rgba(0, 0, 0, 0.45);
+    will-change: transform;
+}
+.nature-marker-3d .nature-dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 9999px;
+    background: #34d399;
+    box-shadow: 0 0 6px rgba(52, 211, 153, 0.7);
     flex-shrink: 0;
 }
 
@@ -1006,7 +2809,7 @@ body.force-desktop #controls-hint-toast {
 /* ВИЗУАЛЬНЫЕ ФИЛЬТРЫ 3D-СЦЕНЫ (v21): ПОСТОЯННЫЙ СТИЛЬ «НАТУРАЛЬНЫЙ»     */
 /* ===================================================================== */
 #canvas-container canvas {
-    filter: contrast(1.11) saturate(1.16) brightness(1.04) sepia(0.06);
+    filter: contrast(1.05) saturate(1.06) brightness(1.02) sepia(0.02);
 }
 #scene-fx-overlay {
     position: fixed;
@@ -1035,17 +2838,17 @@ body.force-desktop #controls-hint-toast {
     position: fixed;
     right: max(16px, env(safe-area-inset-right));
     top: 50%;
-    transform: translateY(-50%) scale(0.95);
+    transform: translateY(-50%) scale(0.96);
     z-index: 49;
-    width: 300px;
+    width: 312px;
     max-width: calc(100vw - 32px);
     border-radius: 20px;
-    background: rgba(7, 19, 36, 0.94);
-    border: 1px solid rgba(56, 189, 248, 0.42);
-    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.78);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
-    padding: 16px;
+    background: rgba(12, 17, 26, 0.84);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 24px 54px rgba(0, 0, 0, 0.72);
+    backdrop-filter: blur(22px) saturate(160%);
+    -webkit-backdrop-filter: blur(22px) saturate(160%);
+    padding: 18px;
     opacity: 0;
     visibility: hidden;
     pointer-events: none;
@@ -1062,4 +2865,1589 @@ body.intro-active-hud-hidden #three-brothers-card {
     opacity: 0 !important;
     visibility: hidden !important;
     pointer-events: none !important;
+}
+
+/* ===================================================================== */
+/* АНИМАЦИИ ИНТЕРФЕЙСА (ТОЛЬКО ПРИ ВЫСОКОЙ ГРАФИКЕ: body.gfx-high)       */
+/* ===================================================================== */
+
+/* На «Эконом» и «Авто» все переходы и анимации HUD отключены для макс. FPS */
+body:not(.gfx-high) #hud-layout *,
+body:not(.gfx-high) #hud-layout *::before,
+body:not(.gfx-high) #hud-layout *::after,
+body:not(.gfx-high) #project-info-modal,
+body:not(.gfx-high) #project-info-modal *,
+body:not(.gfx-high) #link-fallback-modal,
+body:not(.gfx-high) #link-fallback-modal *,
+body:not(.gfx-high) #compass-floating-wrap,
+body:not(.gfx-high) #map-scale-bar,
+body:not(.gfx-high) #map-scale-line,
+body:not(.gfx-high) #controls-hint-toast,
+body:not(.gfx-high) #cinema-exit-btn,
+body:not(.gfx-high) #three-brothers-card,
+body:not(.gfx-high) #toast-box {
+    transition: none !important;
+    animation: none !important;
+}
+
+/* Ключевые кадры (только GPU-свойства: transform и opacity) */
+@keyframes uiCardSlideInRight {
+    from {
+        opacity: 0;
+        transform: translateX(22px) scale(0.975);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0) scale(1);
+    }
+}
+
+@keyframes uiCardSlideInUp {
+    from {
+        opacity: 0;
+        transform: translateY(24px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes uiSwapGlide {
+    from {
+        opacity: 0;
+        transform: translateY(7px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes uiRowCascade {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes uiModalBackdropIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@keyframes uiModalPopIn {
+    from {
+        opacity: 0;
+        transform: translateY(12px) scale(0.95);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+@keyframes uiPillDropIn {
+    from {
+        opacity: 0;
+        transform: translateY(-10px) scale(0.95);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+@keyframes uiToastPopIn {
+    from {
+        opacity: 0;
+        transform: translateY(-6px) scale(0.96);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+@keyframes uiToastPopInMobile {
+    from {
+        opacity: 0;
+        transform: translateX(-50%) translateY(10px) scale(0.95);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(-50%) translateY(0) scale(1);
+    }
+}
+
+/* --- Высокая графика: плавные пружинные переходы в стиле Apple Maps --- */
+body.gfx-high #sidebar-panel,
+body.gfx-high .desktop-dropdown-drawer {
+    transform-origin: top center;
+    transition: opacity 0.24s cubic-bezier(0.22, 1, 0.36, 1), transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.24s ease;
+}
+
+body.gfx-high #brand-chevron {
+    transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), color 0.2s ease;
+}
+
+/* Каскадное появление строк списка объектов при открытии сайдбара */
+body.gfx-high:not(.sidebar-collapsed) #facility-list .facility-row {
+    animation: uiRowCascade 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+body.gfx-high:not(.sidebar-collapsed) #facility-list .facility-row:nth-child(1)  { animation-delay: 0.02s; }
+body.gfx-high:not(.sidebar-collapsed) #facility-list .facility-row:nth-child(2)  { animation-delay: 0.035s; }
+body.gfx-high:not(.sidebar-collapsed) #facility-list .facility-row:nth-child(3)  { animation-delay: 0.05s; }
+body.gfx-high:not(.sidebar-collapsed) #facility-list .facility-row:nth-child(4)  { animation-delay: 0.065s; }
+body.gfx-high:not(.sidebar-collapsed) #facility-list .facility-row:nth-child(5)  { animation-delay: 0.08s; }
+body.gfx-high:not(.sidebar-collapsed) #facility-list .facility-row:nth-child(6)  { animation-delay: 0.095s; }
+body.gfx-high:not(.sidebar-collapsed) #facility-list .facility-row:nth-child(7)  { animation-delay: 0.11s; }
+body.gfx-high:not(.sidebar-collapsed) #facility-list .facility-row:nth-child(8)  { animation-delay: 0.125s; }
+body.gfx-high:not(.sidebar-collapsed) #facility-list .facility-row:nth-child(9)  { animation-delay: 0.14s; }
+body.gfx-high:not(.sidebar-collapsed) #facility-list .facility-row:nth-child(n+10) { animation-delay: 0.155s; }
+
+/* Плавное появление секций в шторке «Настройки» */
+body.gfx-high #settings-modal.drawer-open .glass-panel > div:nth-child(2) > div {
+    animation: uiRowCascade 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+body.gfx-high #settings-modal.drawer-open .glass-panel > div:nth-child(2) > div:nth-child(2) { animation-delay: 0.03s; }
+body.gfx-high #settings-modal.drawer-open .glass-panel > div:nth-child(2) > div:nth-child(3) { animation-delay: 0.06s; }
+body.gfx-high #settings-modal.drawer-open .glass-panel > div:nth-child(2) > div:nth-child(4) { animation-delay: 0.09s; }
+body.gfx-high #settings-modal.drawer-open .glass-panel > div:nth-child(2) > div:nth-child(5) { animation-delay: 0.12s; }
+
+/* Карточка объекта (#detail-card): выезд справа на ПК, снизу на телефоне */
+@media (min-width: 768px) {
+    body.gfx-high:not(.force-mobile) #detail-card:not(.hidden) {
+        animation: uiCardSlideInRight 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    body.gfx-high:not(.force-mobile) #toast-box:not(.hidden) {
+        animation: uiToastPopIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+}
+@media (max-width: 767px) {
+    body.gfx-high:not(.force-desktop) #detail-card:not(.hidden) {
+        animation: uiCardSlideInUp 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    body.gfx-high:not(.force-desktop) #toast-box:not(.hidden) {
+        animation: uiToastPopInMobile 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+}
+body.gfx-high.force-desktop #detail-card:not(.hidden) {
+    animation: uiCardSlideInRight 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+body.gfx-high.force-mobile #detail-card:not(.hidden) {
+    animation: uiCardSlideInUp 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Плавная смена контента внутри карточки при переключении объекта или подвкладки */
+body.gfx-high #detail-card .detail-body-scroll.ui-swap-anim {
+    animation: uiSwapGlide 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Модальные окна («О проекте» и резервное окно ссылки) */
+body.gfx-high #project-info-modal:not(.hidden),
+body.gfx-high #link-fallback-modal:not(.hidden) {
+    animation: uiModalBackdropIn 0.2s ease-out both;
+}
+body.gfx-high #project-info-modal:not(.hidden) > .glass-panel,
+body.gfx-high #link-fallback-modal:not(.hidden) > .glass-panel {
+    animation: uiModalPopIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Баннер автотура */
+body.gfx-high #tour-banner:not(.hidden) {
+    animation: uiPillDropIn 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* На ПК всплывающий тост располагается справа под «Настройками» / открытой правой панелью, не перекрывая сводку по центру */
+@media (min-width: 768px) {
+    body:not(.force-mobile) #toast-box {
+        left: auto !important;
+        right: 16px;
+        transform: none;
+        z-index: 62;
+        max-width: min(380px, 42vw);
+        transition: top 0.22s ease;
+    }
+}
+body.force-desktop #toast-box {
+    left: auto !important;
+    right: 16px;
+    transform: none;
+    z-index: 62;
+    max-width: min(380px, 42vw);
+    transition: top 0.22s ease;
+}
+
+/* Тактильный отклик кнопок, вкладок и строк списка */
+body.gfx-high #hud-layout header button,
+body.gfx-high .project-tab-btn,
+body.gfx-high .filter-tab,
+body.gfx-high .card-subtab-btn,
+body.gfx-high #settings-modal button {
+    transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+body.gfx-high #hud-layout header button:active,
+body.gfx-high .project-tab-btn:active,
+body.gfx-high .filter-tab:active,
+body.gfx-high .card-subtab-btn:active,
+body.gfx-high #settings-modal button:active {
+    transform: scale(0.965);
+}
+
+body.gfx-high .facility-row {
+    transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+body.gfx-high .facility-row:hover {
+    transform: translateX(2px);
+}
+body.gfx-high .facility-row:active {
+    transform: scale(0.985);
+}
+
+/* Плавные анимации и стекло на 2D-метках карты (только при высокой графике) */
+body.gfx-high .marker-badge {
+    backdrop-filter: blur(12px) saturate(150%);
+    -webkit-backdrop-filter: blur(12px) saturate(150%);
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+body.gfx-high .marker-3d:hover .marker-badge {
+    transform: translateY(-2px) scale(1.04);
+}
+body.gfx-high .marker-3d.active .marker-badge {
+    transform: translateY(-2px) scale(1.06);
+}
+body.gfx-high .marker-3d:active .marker-badge {
+    transform: scale(0.96);
+}
+body.gfx-high .nature-label-3d {
+    transition: border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease;
+}
+
+/* Плавная смена языка RU ↔ EN по всему проекту:
+   - lang-anim-rich («Высокая» и «Авто»): мягкий морф текста (лёгкий блюр + сдвиг + каскадная волна сверху вниз)
+   - lang-anim-lite («Низкая»): лёгкий кроссфейд без блюра и сдвига */
+@keyframes uiTextMorphIn {
+    0% {
+        opacity: 0;
+        transform: translate3d(0, 3px, 0);
+        filter: blur(1.8px);
+    }
+    100% {
+        opacity: 1;
+        transform: translate3d(0, 0, 0);
+        filter: blur(0);
+    }
+}
+
+/* Для корневых 3D-меток, центрированных тостов и рамочных кнопок/бейджей: НЕ трогаем transform и не размываем рамки */
+@keyframes uiLabel3dMorphIn {
+    0% {
+        opacity: 0;
+        filter: blur(1.6px);
+    }
+    100% {
+        opacity: 1;
+        filter: blur(0);
+    }
+}
+
+@keyframes uiTextLangLiteIn {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+/* --- Каскадные задержки по зонам интерфейса (волна сверху вниз) --- */
+body.lang-anim-rich #hud-layout header,
+body.lang-anim-rich #globe-intro-overlay .globe-top-bar,
+body.lang-anim-rich #globe-title-sub,
+body.lang-anim-rich #globe-title-main {
+    --lang-delay: 0ms;
+    --lang-out-delay: 0ms;
+}
+
+body.lang-anim-rich #sidebar-panel h2,
+body.lang-anim-rich #sidebar-panel #facility-search,
+body.lang-anim-rich #detail-card h2,
+body.lang-anim-rich #detail-card #card-badge,
+body.lang-anim-rich #detail-card #card-code,
+body.lang-anim-rich #detail-card #card-location,
+body.lang-anim-rich #settings-modal h3,
+body.lang-anim-rich #project-info-modal h2,
+body.lang-anim-rich #link-fallback-modal #link-fb-title,
+body.lang-anim-rich #three-brothers-card #tb-sub,
+body.lang-anim-rich #three-brothers-card h3,
+body.lang-anim-rich #globe-pin-title,
+body.lang-anim-rich #globe-pin-sub {
+    --lang-delay: 22ms;
+    --lang-out-delay: 8ms;
+}
+
+body.lang-anim-rich #sidebar-panel .facility-row,
+body.lang-anim-rich #detail-card h3,
+body.lang-anim-rich #detail-card p,
+body.lang-anim-rich #detail-card #card-operator-name,
+body.lang-anim-rich #detail-card #card-specs,
+body.lang-anim-rich #detail-card .card-subtab-btn,
+body.lang-anim-rich #settings-modal [id^="set-sec-"],
+body.lang-anim-rich #settings-modal [id^="set-lbl-"],
+body.lang-anim-rich #settings-modal [id^="set-badge-"],
+body.lang-anim-rich #settings-modal [id^="set-weather-"][id$="-lbl"],
+body.lang-anim-rich #settings-modal #set-gfx-low,
+body.lang-anim-rich #settings-modal #set-gfx-auto,
+body.lang-anim-rich #settings-modal #set-gfx-high,
+body.lang-anim-rich #project-info-modal h3,
+body.lang-anim-rich #project-info-modal p,
+body.lang-anim-rich #project-info-modal li,
+body.lang-anim-rich #project-info-modal [id^="proj-info-"],
+body.lang-anim-rich #link-fallback-modal #link-fb-desc,
+body.lang-anim-rich #three-brothers-card p,
+body.lang-anim-rich #three-brothers-card #tb-coord-label,
+body.lang-anim-rich #three-brothers-card #tb-coord-val,
+body.lang-anim-rich #tour-step-label {
+    --lang-delay: 42ms;
+    --lang-out-delay: 14ms;
+}
+
+/* Микро-каскад строк списка объектов в сайдбаре */
+body.lang-anim-rich #sidebar-panel .facility-row:nth-child(1) { --lang-delay: 30ms; }
+body.lang-anim-rich #sidebar-panel .facility-row:nth-child(2) { --lang-delay: 40ms; }
+body.lang-anim-rich #sidebar-panel .facility-row:nth-child(3) { --lang-delay: 50ms; }
+body.lang-anim-rich #sidebar-panel .facility-row:nth-child(4) { --lang-delay: 60ms; }
+body.lang-anim-rich #sidebar-panel .facility-row:nth-child(5) { --lang-delay: 70ms; }
+body.lang-anim-rich #sidebar-panel .facility-row:nth-child(6) { --lang-delay: 80ms; }
+body.lang-anim-rich #sidebar-panel .facility-row:nth-child(7) { --lang-delay: 90ms; }
+body.lang-anim-rich #sidebar-panel .facility-row:nth-child(n+8) { --lang-delay: 98ms; }
+
+body.lang-anim-rich #markers-layer {
+    --lang-delay: 60ms;
+    --lang-out-delay: 16ms;
+}
+
+body.lang-anim-rich #sidebar-panel h3,
+body.lang-anim-rich #sidebar-legend-grid,
+body.lang-anim-rich #detail-card #card-site-text,
+body.lang-anim-rich #detail-card #card-website-btn,
+body.lang-anim-rich #detail-card #btn-edit-url,
+body.lang-anim-rich #detail-card #url-editor-box,
+body.lang-anim-rich #link-fallback-modal #link-fb-wiki-text,
+body.lang-anim-rich #link-fallback-modal #link-fb-search,
+body.lang-anim-rich #link-fallback-modal #link-fb-open,
+body.lang-anim-rich #three-brothers-card #tb-wiki-text,
+body.lang-anim-rich #controls-hint-toast,
+body.lang-anim-rich #desktop-hint-main,
+body.lang-anim-rich #desktop-hint-keys,
+body.lang-anim-rich #compass-btn,
+body.lang-anim-rich #cinema-exit-btn,
+body.lang-anim-rich #mobile-dock,
+body.lang-anim-rich #globe-intro-overlay .globe-bottom-dock,
+body.lang-anim-rich #globe-rotate-hint,
+body.lang-anim-rich #globe-platform-label {
+    --lang-delay: 78ms;
+    --lang-out-delay: 20ms;
+}
+
+/* --- ФАЗА 1 (УХОД): Rich (блюр + мягкий сдвиг вверх + каскад) --- */
+body.lang-anim-rich.lang-switching-out #header-brand-sub,
+body.lang-anim-rich.lang-switching-out #header-brand-title,
+body.lang-anim-rich.lang-switching-out #hud-layout header span:not(.w-2):not(.w-1\.5):not(.w-px),
+body.lang-anim-rich.lang-switching-out #sidebar-panel h2,
+body.lang-anim-rich.lang-switching-out #sidebar-panel h3,
+body.lang-anim-rich.lang-switching-out #sidebar-panel #facility-search,
+body.lang-anim-rich.lang-switching-out #sidebar-panel span:not(.w-2):not(.w-2\.5):not(.w-1\.5):not(.w-3):not(.w-4):not(.w-5),
+body.lang-anim-rich.lang-switching-out #sidebar-panel .facility-row > div > div,
+body.lang-anim-rich.lang-switching-out #sidebar-legend-grid span:last-child,
+body.lang-anim-rich.lang-switching-out #detail-card h2,
+body.lang-anim-rich.lang-switching-out #detail-card h3,
+body.lang-anim-rich.lang-switching-out #detail-card p,
+body.lang-anim-rich.lang-switching-out #detail-card #card-badge,
+body.lang-anim-rich.lang-switching-out #detail-card #card-code,
+body.lang-anim-rich.lang-switching-out #detail-card #card-location,
+body.lang-anim-rich.lang-switching-out #detail-card #card-operator-name,
+body.lang-anim-rich.lang-switching-out #detail-card #ship-status-text,
+body.lang-anim-rich.lang-switching-out #detail-card #ship-status-phase,
+body.lang-anim-rich.lang-switching-out #detail-card #card-specs,
+body.lang-anim-rich.lang-switching-out #detail-card #card-site-text,
+body.lang-anim-rich.lang-switching-out #detail-card #card-website-btn span,
+body.lang-anim-rich.lang-switching-out #detail-card #btn-edit-url span,
+body.lang-anim-rich.lang-switching-out #detail-card #url-editor-box label,
+body.lang-anim-rich.lang-switching-out #detail-card .card-subtab-btn span:last-child,
+body.lang-anim-rich.lang-switching-out #settings-modal h3,
+body.lang-anim-rich.lang-switching-out #settings-modal [id^="set-sec-"],
+body.lang-anim-rich.lang-switching-out #settings-modal [id^="set-lbl-"],
+body.lang-anim-rich.lang-switching-out #settings-modal [id^="set-weather-"][id$="-lbl"],
+body.lang-anim-rich.lang-switching-out #project-info-modal h2,
+body.lang-anim-rich.lang-switching-out #project-info-modal h3,
+body.lang-anim-rich.lang-switching-out #project-info-modal p,
+body.lang-anim-rich.lang-switching-out #project-info-modal li,
+body.lang-anim-rich.lang-switching-out #project-info-modal [id^="proj-info-"],
+body.lang-anim-rich.lang-switching-out #link-fallback-modal #link-fb-title,
+body.lang-anim-rich.lang-switching-out #link-fallback-modal #link-fb-desc,
+body.lang-anim-rich.lang-switching-out #link-fallback-modal #link-fb-wiki-text,
+body.lang-anim-rich.lang-switching-out #link-fallback-modal #link-fb-search,
+body.lang-anim-rich.lang-switching-out #link-fallback-modal #link-fb-open,
+body.lang-anim-rich.lang-switching-out #tour-step-label,
+body.lang-anim-rich.lang-switching-out #three-brothers-card h3,
+body.lang-anim-rich.lang-switching-out #three-brothers-card p,
+body.lang-anim-rich.lang-switching-out #three-brothers-card #tb-sub,
+body.lang-anim-rich.lang-switching-out #three-brothers-card #tb-coord-label,
+body.lang-anim-rich.lang-switching-out #three-brothers-card #tb-coord-val,
+body.lang-anim-rich.lang-switching-out #three-brothers-card #tb-wiki-text,
+body.lang-anim-rich.lang-switching-out #desktop-hint-main,
+body.lang-anim-rich.lang-switching-out #desktop-hint-keys,
+body.lang-anim-rich.lang-switching-out #compass-btn span,
+body.lang-anim-rich.lang-switching-out #cinema-exit-btn span,
+body.lang-anim-rich.lang-switching-out #mobile-dock span,
+body.lang-anim-rich.lang-switching-out #markers-layer .marker-text,
+body.lang-anim-rich.lang-switching-out #markers-layer .city-label-3d span:last-child,
+body.lang-anim-rich.lang-switching-out #markers-layer .nature-label-3d span:last-child,
+body.lang-anim-rich.lang-switching-out #globe-title-sub,
+body.lang-anim-rich.lang-switching-out #globe-title-main,
+body.lang-anim-rich.lang-switching-out #globe-intro-overlay .globe-top-bar span,
+body.lang-anim-rich.lang-switching-out #globe-intro-overlay .globe-bottom-dock span,
+body.lang-anim-rich.lang-switching-out #globe-intro-overlay .globe-proj-btn,
+body.lang-anim-rich.lang-switching-out #globe-rotate-hint,
+body.lang-anim-rich.lang-switching-out #globe-platform-label,
+body.lang-anim-rich.lang-switching-out #globe-pin-title,
+body.lang-anim-rich.lang-switching-out #globe-pin-sub {
+    opacity: 0 !important;
+    filter: blur(1.6px) !important;
+    transform: translate3d(0, -2.5px, 0) !important;
+    transition: opacity 0.11s cubic-bezier(0.4, 0, 1, 1) var(--lang-out-delay, 0ms),
+                filter 0.11s cubic-bezier(0.4, 0, 1, 1) var(--lang-out-delay, 0ms),
+                transform 0.11s cubic-bezier(0.4, 0, 1, 1) var(--lang-out-delay, 0ms) !important;
+}
+
+/* Рамочные кнопки качества и бейджи ВКЛ/ВЫКЛ: только мягкое приглушение без прыжка и размытия рамки */
+body.lang-anim-rich.lang-switching-out #settings-modal [id^="set-badge-"],
+body.lang-anim-rich.lang-switching-out #settings-modal #set-gfx-low,
+body.lang-anim-rich.lang-switching-out #settings-modal #set-gfx-auto,
+body.lang-anim-rich.lang-switching-out #settings-modal #set-gfx-high {
+    opacity: 0.45 !important;
+    transition: opacity 0.11s ease-out var(--lang-out-delay, 12ms) !important;
+}
+
+/* Корневые 3D-метки и центрированный тост подсказки (уход без transform, чтобы не сбивать координаты) */
+body.lang-anim-rich.lang-switching-out #controls-hint-toast.visible,
+body.lang-anim-rich.lang-switching-out #markers-layer .fe-landmark-label-3d,
+body.lang-anim-rich.lang-switching-out #markers-layer .region-label-3d,
+body.lang-anim-rich.lang-switching-out #markers-layer .neighbor-country-label-3d {
+    opacity: 0 !important;
+    filter: blur(1.6px) !important;
+    transition: opacity 0.11s cubic-bezier(0.4, 0, 1, 1) var(--lang-out-delay, 16ms),
+                filter 0.11s cubic-bezier(0.4, 0, 1, 1) var(--lang-out-delay, 16ms) !important;
+}
+
+/* --- ФАЗА 2 (ПОЯВЛЕНИЕ): Rich (морф с блюром + сдвиг + каскадная волна) --- */
+body.lang-anim-rich.lang-switching-in #header-brand-sub,
+body.lang-anim-rich.lang-switching-in #header-brand-title,
+body.lang-anim-rich.lang-switching-in #hud-layout header span:not(.w-2):not(.w-1\.5):not(.w-px),
+body.lang-anim-rich.lang-switching-in #sidebar-panel h2,
+body.lang-anim-rich.lang-switching-in #sidebar-panel h3,
+body.lang-anim-rich.lang-switching-in #sidebar-panel #facility-search,
+body.lang-anim-rich.lang-switching-in #sidebar-panel span:not(.w-2):not(.w-2\.5):not(.w-1\.5):not(.w-3):not(.w-4):not(.w-5),
+body.lang-anim-rich.lang-switching-in #sidebar-panel .facility-row > div > div,
+body.lang-anim-rich.lang-switching-in #sidebar-legend-grid span:last-child,
+body.lang-anim-rich.lang-switching-in #detail-card h2,
+body.lang-anim-rich.lang-switching-in #detail-card h3,
+body.lang-anim-rich.lang-switching-in #detail-card p,
+body.lang-anim-rich.lang-switching-in #detail-card #card-badge,
+body.lang-anim-rich.lang-switching-in #detail-card #card-code,
+body.lang-anim-rich.lang-switching-in #detail-card #card-location,
+body.lang-anim-rich.lang-switching-in #detail-card #card-operator-name,
+body.lang-anim-rich.lang-switching-in #detail-card #ship-status-text,
+body.lang-anim-rich.lang-switching-in #detail-card #ship-status-phase,
+body.lang-anim-rich.lang-switching-in #detail-card #card-specs,
+body.lang-anim-rich.lang-switching-in #detail-card #card-site-text,
+body.lang-anim-rich.lang-switching-in #detail-card #card-website-btn span,
+body.lang-anim-rich.lang-switching-in #detail-card #btn-edit-url span,
+body.lang-anim-rich.lang-switching-in #detail-card #url-editor-box label,
+body.lang-anim-rich.lang-switching-in #detail-card .card-subtab-btn span:last-child,
+body.lang-anim-rich.lang-switching-in #settings-modal h3,
+body.lang-anim-rich.lang-switching-in #settings-modal [id^="set-sec-"],
+body.lang-anim-rich.lang-switching-in #settings-modal [id^="set-lbl-"],
+body.lang-anim-rich.lang-switching-in #settings-modal [id^="set-weather-"][id$="-lbl"],
+body.lang-anim-rich.lang-switching-in #project-info-modal h2,
+body.lang-anim-rich.lang-switching-in #project-info-modal h3,
+body.lang-anim-rich.lang-switching-in #project-info-modal p,
+body.lang-anim-rich.lang-switching-in #project-info-modal li,
+body.lang-anim-rich.lang-switching-in #project-info-modal [id^="proj-info-"],
+body.lang-anim-rich.lang-switching-in #link-fallback-modal #link-fb-title,
+body.lang-anim-rich.lang-switching-in #link-fallback-modal #link-fb-desc,
+body.lang-anim-rich.lang-switching-in #link-fallback-modal #link-fb-wiki-text,
+body.lang-anim-rich.lang-switching-in #link-fallback-modal #link-fb-search,
+body.lang-anim-rich.lang-switching-in #link-fallback-modal #link-fb-open,
+body.lang-anim-rich.lang-switching-in #tour-step-label,
+body.lang-anim-rich.lang-switching-in #three-brothers-card h3,
+body.lang-anim-rich.lang-switching-in #three-brothers-card p,
+body.lang-anim-rich.lang-switching-in #three-brothers-card #tb-sub,
+body.lang-anim-rich.lang-switching-in #three-brothers-card #tb-coord-label,
+body.lang-anim-rich.lang-switching-in #three-brothers-card #tb-coord-val,
+body.lang-anim-rich.lang-switching-in #three-brothers-card #tb-wiki-text,
+body.lang-anim-rich.lang-switching-in #desktop-hint-main,
+body.lang-anim-rich.lang-switching-in #desktop-hint-keys,
+body.lang-anim-rich.lang-switching-in #compass-btn span,
+body.lang-anim-rich.lang-switching-in #cinema-exit-btn span,
+body.lang-anim-rich.lang-switching-in #mobile-dock span,
+body.lang-anim-rich.lang-switching-in #markers-layer .marker-text,
+body.lang-anim-rich.lang-switching-in #markers-layer .city-label-3d span:last-child,
+body.lang-anim-rich.lang-switching-in #markers-layer .nature-label-3d span:last-child,
+body.lang-anim-rich.lang-switching-in #globe-title-sub,
+body.lang-anim-rich.lang-switching-in #globe-title-main,
+body.lang-anim-rich.lang-switching-in #globe-intro-overlay .globe-top-bar span,
+body.lang-anim-rich.lang-switching-in #globe-intro-overlay .globe-bottom-dock span,
+body.lang-anim-rich.lang-switching-in #globe-intro-overlay .globe-proj-btn,
+body.lang-anim-rich.lang-switching-in #globe-rotate-hint,
+body.lang-anim-rich.lang-switching-in #globe-platform-label,
+body.lang-anim-rich.lang-switching-in #globe-pin-title,
+body.lang-anim-rich.lang-switching-in #globe-pin-sub {
+    animation: uiTextMorphIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) var(--lang-delay, 0ms) both !important;
+    will-change: opacity, transform, filter;
+}
+
+/* Рамочные кнопки качества и бейджи ВКЛ/ВЫКЛ (мягкий возврат без размытия и сдвига рамки) */
+body.lang-anim-rich.lang-switching-in #settings-modal [id^="set-badge-"],
+body.lang-anim-rich.lang-switching-in #settings-modal #set-gfx-low,
+body.lang-anim-rich.lang-switching-in #settings-modal #set-gfx-auto,
+body.lang-anim-rich.lang-switching-in #settings-modal #set-gfx-high {
+    transition: opacity 0.24s ease-out var(--lang-delay, 42ms) !important;
+}
+
+/* Корневые 3D-метки и центрированный тост подсказки (появление без transform) */
+body.lang-anim-rich.lang-switching-in #controls-hint-toast.visible,
+body.lang-anim-rich.lang-switching-in #markers-layer .fe-landmark-label-3d,
+body.lang-anim-rich.lang-switching-in #markers-layer .region-label-3d,
+body.lang-anim-rich.lang-switching-in #markers-layer .neighbor-country-label-3d {
+    animation: uiLabel3dMorphIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) var(--lang-delay, 60ms) both !important;
+    will-change: opacity, filter;
+}
+
+/* --- ОБЛЕГЧЁННЫЙ РЕЖИМ («Низкая» графика): чистый плавный кроссфейд без блюра --- */
+body.lang-anim-lite.lang-switching-out #header-brand-sub,
+body.lang-anim-lite.lang-switching-out #header-brand-title,
+body.lang-anim-lite.lang-switching-out #hud-layout header span:not(.w-2):not(.w-1\.5):not(.w-px),
+body.lang-anim-lite.lang-switching-out #sidebar-panel h2,
+body.lang-anim-lite.lang-switching-out #sidebar-panel h3,
+body.lang-anim-lite.lang-switching-out #sidebar-panel #facility-search,
+body.lang-anim-lite.lang-switching-out #sidebar-panel span:not(.w-2):not(.w-2\.5):not(.w-1\.5):not(.w-3):not(.w-4):not(.w-5),
+body.lang-anim-lite.lang-switching-out #sidebar-panel .facility-row > div > div,
+body.lang-anim-lite.lang-switching-out #sidebar-legend-grid span:last-child,
+body.lang-anim-lite.lang-switching-out #detail-card h2,
+body.lang-anim-lite.lang-switching-out #detail-card h3,
+body.lang-anim-lite.lang-switching-out #detail-card p,
+body.lang-anim-lite.lang-switching-out #detail-card #card-badge,
+body.lang-anim-lite.lang-switching-out #detail-card #card-code,
+body.lang-anim-lite.lang-switching-out #detail-card #card-location,
+body.lang-anim-lite.lang-switching-out #detail-card #card-operator-name,
+body.lang-anim-lite.lang-switching-out #detail-card #card-specs,
+body.lang-anim-lite.lang-switching-out #detail-card #card-site-text,
+body.lang-anim-lite.lang-switching-out #detail-card #card-website-btn span,
+body.lang-anim-lite.lang-switching-out #detail-card #btn-edit-url span,
+body.lang-anim-lite.lang-switching-out #detail-card #url-editor-box label,
+body.lang-anim-lite.lang-switching-out #detail-card .card-subtab-btn span:last-child,
+body.lang-anim-lite.lang-switching-out #settings-modal h3,
+body.lang-anim-lite.lang-switching-out #settings-modal [id^="set-sec-"],
+body.lang-anim-lite.lang-switching-out #settings-modal [id^="set-lbl-"],
+body.lang-anim-lite.lang-switching-out #settings-modal [id^="set-badge-"],
+body.lang-anim-lite.lang-switching-out #settings-modal [id^="set-weather-"][id$="-lbl"],
+body.lang-anim-lite.lang-switching-out #settings-modal #set-gfx-low,
+body.lang-anim-lite.lang-switching-out #settings-modal #set-gfx-auto,
+body.lang-anim-lite.lang-switching-out #settings-modal #set-gfx-high,
+body.lang-anim-lite.lang-switching-out #project-info-modal h2,
+body.lang-anim-lite.lang-switching-out #project-info-modal h3,
+body.lang-anim-lite.lang-switching-out #project-info-modal p,
+body.lang-anim-lite.lang-switching-out #project-info-modal li,
+body.lang-anim-lite.lang-switching-out #project-info-modal [id^="proj-info-"],
+body.lang-anim-lite.lang-switching-out #link-fallback-modal #link-fb-title,
+body.lang-anim-lite.lang-switching-out #link-fallback-modal #link-fb-desc,
+body.lang-anim-lite.lang-switching-out #link-fallback-modal #link-fb-wiki-text,
+body.lang-anim-lite.lang-switching-out #link-fallback-modal #link-fb-search,
+body.lang-anim-lite.lang-switching-out #link-fallback-modal #link-fb-open,
+body.lang-anim-lite.lang-switching-out #tour-step-label,
+body.lang-anim-lite.lang-switching-out #three-brothers-card h3,
+body.lang-anim-lite.lang-switching-out #three-brothers-card p,
+body.lang-anim-lite.lang-switching-out #three-brothers-card #tb-sub,
+body.lang-anim-lite.lang-switching-out #three-brothers-card #tb-coord-label,
+body.lang-anim-lite.lang-switching-out #three-brothers-card #tb-coord-val,
+body.lang-anim-lite.lang-switching-out #three-brothers-card #tb-wiki-text,
+body.lang-anim-lite.lang-switching-out #controls-hint-toast.visible,
+body.lang-anim-lite.lang-switching-out #desktop-hint-main,
+body.lang-anim-lite.lang-switching-out #desktop-hint-keys,
+body.lang-anim-lite.lang-switching-out #compass-btn span,
+body.lang-anim-lite.lang-switching-out #cinema-exit-btn span,
+body.lang-anim-lite.lang-switching-out #mobile-dock span,
+body.lang-anim-lite.lang-switching-out #markers-layer .marker-text,
+body.lang-anim-lite.lang-switching-out #markers-layer .city-label-3d span:last-child,
+body.lang-anim-lite.lang-switching-out #markers-layer .nature-label-3d span:last-child,
+body.lang-anim-lite.lang-switching-out #markers-layer .fe-landmark-label-3d,
+body.lang-anim-lite.lang-switching-out #markers-layer .region-label-3d,
+body.lang-anim-lite.lang-switching-out #markers-layer .neighbor-country-label-3d,
+body.lang-anim-lite.lang-switching-out #globe-title-sub,
+body.lang-anim-lite.lang-switching-out #globe-title-main,
+body.lang-anim-lite.lang-switching-out #globe-intro-overlay .globe-top-bar span,
+body.lang-anim-lite.lang-switching-out #globe-intro-overlay .globe-bottom-dock span,
+body.lang-anim-lite.lang-switching-out #globe-intro-overlay .globe-proj-btn,
+body.lang-anim-lite.lang-switching-out #globe-rotate-hint,
+body.lang-anim-lite.lang-switching-out #globe-platform-label,
+body.lang-anim-lite.lang-switching-out #globe-pin-title,
+body.lang-anim-lite.lang-switching-out #globe-pin-sub {
+    opacity: 0 !important;
+    transition: opacity 0.11s ease-out !important;
+}
+
+body.lang-anim-lite.lang-switching-in #header-brand-sub,
+body.lang-anim-lite.lang-switching-in #header-brand-title,
+body.lang-anim-lite.lang-switching-in #hud-layout header span:not(.w-2):not(.w-1\.5):not(.w-px),
+body.lang-anim-lite.lang-switching-in #sidebar-panel h2,
+body.lang-anim-lite.lang-switching-in #sidebar-panel h3,
+body.lang-anim-lite.lang-switching-in #sidebar-panel #facility-search,
+body.lang-anim-lite.lang-switching-in #sidebar-panel span:not(.w-2):not(.w-2\.5):not(.w-1\.5):not(.w-3):not(.w-4):not(.w-5),
+body.lang-anim-lite.lang-switching-in #sidebar-panel .facility-row > div > div,
+body.lang-anim-lite.lang-switching-in #sidebar-legend-grid span:last-child,
+body.lang-anim-lite.lang-switching-in #detail-card h2,
+body.lang-anim-lite.lang-switching-in #detail-card h3,
+body.lang-anim-lite.lang-switching-in #detail-card p,
+body.lang-anim-lite.lang-switching-in #detail-card #card-badge,
+body.lang-anim-lite.lang-switching-in #detail-card #card-code,
+body.lang-anim-lite.lang-switching-in #detail-card #card-location,
+body.lang-anim-lite.lang-switching-in #detail-card #card-operator-name,
+body.lang-anim-lite.lang-switching-in #detail-card #card-specs,
+body.lang-anim-lite.lang-switching-in #detail-card #card-site-text,
+body.lang-anim-lite.lang-switching-in #detail-card #card-website-btn span,
+body.lang-anim-lite.lang-switching-in #detail-card #btn-edit-url span,
+body.lang-anim-lite.lang-switching-in #detail-card #url-editor-box label,
+body.lang-anim-lite.lang-switching-in #detail-card .card-subtab-btn span:last-child,
+body.lang-anim-lite.lang-switching-in #settings-modal h3,
+body.lang-anim-lite.lang-switching-in #settings-modal [id^="set-sec-"],
+body.lang-anim-lite.lang-switching-in #settings-modal [id^="set-lbl-"],
+body.lang-anim-lite.lang-switching-in #settings-modal [id^="set-badge-"],
+body.lang-anim-lite.lang-switching-in #settings-modal [id^="set-weather-"][id$="-lbl"],
+body.lang-anim-lite.lang-switching-in #settings-modal #set-gfx-low,
+body.lang-anim-lite.lang-switching-in #settings-modal #set-gfx-auto,
+body.lang-anim-lite.lang-switching-in #settings-modal #set-gfx-high,
+body.lang-anim-lite.lang-switching-in #project-info-modal h2,
+body.lang-anim-lite.lang-switching-in #project-info-modal h3,
+body.lang-anim-lite.lang-switching-in #project-info-modal p,
+body.lang-anim-lite.lang-switching-in #project-info-modal li,
+body.lang-anim-lite.lang-switching-in #project-info-modal [id^="proj-info-"],
+body.lang-anim-lite.lang-switching-in #link-fallback-modal #link-fb-title,
+body.lang-anim-lite.lang-switching-in #link-fallback-modal #link-fb-desc,
+body.lang-anim-lite.lang-switching-in #link-fallback-modal #link-fb-wiki-text,
+body.lang-anim-lite.lang-switching-in #link-fallback-modal #link-fb-search,
+body.lang-anim-lite.lang-switching-in #link-fallback-modal #link-fb-open,
+body.lang-anim-lite.lang-switching-in #tour-step-label,
+body.lang-anim-lite.lang-switching-in #three-brothers-card h3,
+body.lang-anim-lite.lang-switching-in #three-brothers-card p,
+body.lang-anim-lite.lang-switching-in #three-brothers-card #tb-sub,
+body.lang-anim-lite.lang-switching-in #three-brothers-card #tb-coord-label,
+body.lang-anim-lite.lang-switching-in #three-brothers-card #tb-coord-val,
+body.lang-anim-lite.lang-switching-in #three-brothers-card #tb-wiki-text,
+body.lang-anim-lite.lang-switching-in #controls-hint-toast.visible,
+body.lang-anim-lite.lang-switching-in #desktop-hint-main,
+body.lang-anim-lite.lang-switching-in #desktop-hint-keys,
+body.lang-anim-lite.lang-switching-in #compass-btn span,
+body.lang-anim-lite.lang-switching-in #cinema-exit-btn span,
+body.lang-anim-lite.lang-switching-in #mobile-dock span,
+body.lang-anim-lite.lang-switching-in #markers-layer .marker-text,
+body.lang-anim-lite.lang-switching-in #markers-layer .city-label-3d span:last-child,
+body.lang-anim-lite.lang-switching-in #markers-layer .nature-label-3d span:last-child,
+body.lang-anim-lite.lang-switching-in #markers-layer .fe-landmark-label-3d,
+body.lang-anim-lite.lang-switching-in #markers-layer .region-label-3d,
+body.lang-anim-lite.lang-switching-in #markers-layer .neighbor-country-label-3d,
+body.lang-anim-lite.lang-switching-in #globe-title-sub,
+body.lang-anim-lite.lang-switching-in #globe-title-main,
+body.lang-anim-lite.lang-switching-in #globe-intro-overlay .globe-top-bar span,
+body.lang-anim-lite.lang-switching-in #globe-intro-overlay .globe-bottom-dock span,
+body.lang-anim-lite.lang-switching-in #globe-intro-overlay .globe-proj-btn,
+body.lang-anim-lite.lang-switching-in #globe-rotate-hint,
+body.lang-anim-lite.lang-switching-in #globe-platform-label,
+body.lang-anim-lite.lang-switching-in #globe-pin-title,
+body.lang-anim-lite.lang-switching-in #globe-pin-sub {
+    animation: uiTextLangLiteIn 0.22s ease-out both !important;
+}
+
+/* =========================================================================
+   СОВРЕМЕННАЯ ШТОРКА НАСТРОЕК И МИНИ-ДОСЬЕ КАРТОЧКИ ОБЪЕКТА (ЕДИНЫЙ СТИЛЬ)
+   ========================================================================= */
+#toast-box {
+    transition: top 0.2s cubic-bezier(0.22, 1, 0.36, 1), right 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.settings-sec-title {
+    font-size: 10.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #94a3b8;
+    padding-left: 2px;
+}
+
+.settings-seg-grid {
+    display: grid;
+    gap: 5px;
+    padding: 4px;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.settings-seg-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 9px 6px;
+    border-radius: 10px;
+    border: 1px solid transparent;
+    font-size: 11px;
+    font-weight: 600;
+    color: #cbd5e1;
+    background: transparent;
+    cursor: pointer;
+    transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.settings-seg-btn-flat {
+    flex-direction: row;
+    padding: 9px 8px;
+    font-size: 12px;
+}
+
+.settings-seg-btn:hover {
+    color: #ffffff;
+    background: rgba(255, 255, 255, 0.06);
+}
+
+.settings-seg-btn.is-active {
+    color: #ffffff;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--proj-accent, #10b981) 27%, transparent), color-mix(in srgb, var(--proj-accent, #10b981) 14%, transparent));
+    border-color: var(--proj-accent-border);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 4px 12px rgba(0, 0, 0, 0.24);
+}
+
+/* Специальные оттенки погоды: «Лето • День» берёт цвет проекта, «Снег • День» — голубовато-белый, «Снег • Ночь» — фиолетово-тёмно-синий */
+#set-weather-1.is-active {
+    background: linear-gradient(180deg, rgba(186, 230, 253, 0.30), rgba(224, 242, 254, 0.13));
+    border-color: rgba(186, 230, 253, 0.56);
+    color: #f0f9ff;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 4px 12px rgba(0, 0, 0, 0.22);
+}
+
+#set-weather-2.is-active {
+    background: linear-gradient(180deg, rgba(129, 140, 248, 0.32), rgba(67, 56, 202, 0.16));
+    border-color: rgba(165, 180, 252, 0.48);
+    color: #eef2ff;
+    box-shadow: inset 0 1px 0 rgba(199, 210, 254, 0.20), 0 4px 12px rgba(0, 0, 0, 0.26);
+}
+
+/* Тактильные плитки настроек (Control Center стиль) */
+.settings-tiles-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.settings-toggle-row {
+    width: 100%;
+    padding: 9px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    text-align: left;
+    background: rgba(255, 255, 255, 0.035);
+    border: 1px solid rgba(255, 255, 255, 0.085);
+    border-radius: 14px;
+    cursor: pointer;
+    transition: background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, transform 0.12s ease;
+}
+
+.settings-toggle-row:hover {
+    background: rgba(255, 255, 255, 0.065);
+    border-color: rgba(255, 255, 255, 0.16);
+}
+
+.settings-toggle-row:active {
+    transform: scale(0.97);
+}
+
+.settings-toggle-row[aria-pressed="true"] {
+    background: linear-gradient(180deg, color-mix(in srgb, var(--proj-accent, #10b981) 27%, transparent), color-mix(in srgb, var(--proj-accent, #10b981) 14%, transparent));
+    border-color: var(--proj-accent-border);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 4px 12px rgba(0, 0, 0, 0.24);
+}
+
+.settings-toggle-row[aria-pressed="true"]:hover {
+    background: linear-gradient(180deg, color-mix(in srgb, var(--proj-accent, #10b981) 33%, transparent), color-mix(in srgb, var(--proj-accent, #10b981) 18%, transparent));
+    border-color: var(--proj-accent-border);
+}
+
+/* Широкая плитка (Звук) */
+.settings-tile-wide {
+    padding: 9px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+/* Квадратная/компактная плитка в сетке 2×N */
+.settings-tile {
+    padding: 10px 11px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 9px;
+    min-height: 76px;
+}
+
+.settings-tile-top {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.settings-row-main {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+.settings-tile-icon-box {
+    width: 28px;
+    height: 28px;
+    border-radius: 9px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: background-color 0.18s ease, border-color 0.18s ease;
+}
+
+.settings-toggle-row[aria-pressed="true"] .settings-tile-icon-box {
+    background: color-mix(in srgb, var(--proj-accent, #10b981) 24%, rgba(15, 23, 42, 0.55));
+    border-color: var(--proj-accent-border);
+}
+
+.settings-row-icon {
+    width: 15px;
+    height: 15px;
+    color: #94a3b8;
+    flex-shrink: 0;
+    transition: color 0.18s ease;
+}
+
+.settings-toggle-row[aria-pressed="true"] .settings-row-icon {
+    color: var(--proj-accent-text);
+}
+
+.settings-row-label {
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.25;
+    color: #94a3b8;
+    transition: color 0.18s ease;
+}
+
+.settings-tile-wide .settings-row-label {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.settings-toggle-row[aria-pressed="true"] .settings-row-label {
+    color: #f8fafc;
+}
+
+/* Минималистичный LED-индикатор состояния вместо старого ползунка */
+.settings-switch {
+    position: relative;
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: rgba(148, 163, 184, 0.28);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    flex-shrink: 0;
+    transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.settings-switch-knob {
+    display: none;
+}
+
+.settings-switch.is-on {
+    background: var(--proj-accent);
+    border-color: transparent;
+    box-shadow: none;
+    transform: none;
+}
+
+.settings-action-btn {
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.045);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    color: #e2e8f0;
+    font-size: 12px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.12s ease;
+}
+
+.settings-action-btn:hover {
+    background: var(--proj-accent-soft);
+    border-color: var(--proj-accent-border);
+    color: #ffffff;
+}
+
+.settings-action-btn:active {
+    transform: scale(0.98);
+}
+
+/* Мини-досье объекта инфраструктуры (#detail-card) */
+.card-photo-banner {
+    position: relative;
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    border-radius: 14px;
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.11);
+    background: rgba(15, 23, 42, 0.65);
+    cursor: pointer;
+}
+
+.card-photo-banner img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.card-photo-banner:hover img {
+    transform: scale(1.04);
+}
+
+.card-photo-overlay {
+    position: absolute;
+    inset: auto 0 0 0;
+    padding: 24px 10px 8px;
+    background: linear-gradient(to top, rgba(4, 9, 18, 0.92) 0%, rgba(4, 9, 18, 0.52) 60%, transparent 100%);
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.card-photo-caption {
+    font-size: 11px;
+    font-weight: 600;
+    color: #f1f5f9;
+    line-height: 1.3;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.card-photo-zoom {
+    width: 26px;
+    height: 26px;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    color: #f8fafc;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+
+.card-photo-banner:hover .card-photo-zoom {
+    background: var(--proj-accent);
+    border-color: rgba(255, 255, 255, 0.45);
+}
+
+.card-section-box {
+    background: rgba(255, 255, 255, 0.035);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 14px;
+    padding: 11px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.card-section-label {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #94a3b8;
+}
+
+.card-facts-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.card-facts-list li {
+    position: relative;
+    padding-left: 13px;
+    font-size: 12px;
+    line-height: 1.45;
+    color: #e2e8f0;
+}
+
+.card-facts-list li::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 7px;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--proj-accent);
+}
+
+.card-spec-tile {
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-left: 2.5px solid var(--proj-accent-border);
+    border-radius: 12px;
+    padding: 8px 10px;
+}
+
+.card-related-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.card-related-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 9px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.11);
+    color: #e2e8f0;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.card-related-chip:hover {
+    background: var(--proj-accent-soft);
+    border-color: var(--proj-accent-border);
+    color: #ffffff;
+}
+
+.card-dossier-cta {
+    background: linear-gradient(180deg, color-mix(in srgb, var(--proj-accent, #10b981) 27%, transparent), color-mix(in srgb, var(--proj-accent, #10b981) 14%, transparent));
+    border: 1px solid var(--proj-accent-border);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 4px 12px rgba(0, 0, 0, 0.24);
+    color: #ffffff;
+    cursor: pointer;
+}
+
+.card-dossier-cta:hover {
+    background: linear-gradient(180deg, color-mix(in srgb, var(--proj-accent, #10b981) 34%, transparent), color-mix(in srgb, var(--proj-accent, #10b981) 18%, transparent));
+    border-color: var(--proj-accent-border);
+    color: #ffffff;
+}
+
+/* =========================================================================
+   МОБИЛЬНЫЙ ИНТЕРФЕЙС v29+: ЧИСТЫЙ ВЕРХ (4 КНОПКИ), ПЛАВНАЯ ШТОРКА 46/70/100%,
+   ПОЛНОЭКРАННЫЕ НАСТРОЙКИ И СВОДКА О ПРОЕКТЕ (ПК-ВЕРСИЯ НЕ ЗАТРОНУТА)
+   ========================================================================= */
+@media (max-width: 767px) {
+    /* 1) Верхняя шапка: только 4 кнопки выбора проекта в самом верху (кроме принудительного режима ПК) */
+    body:not(.force-desktop) #hud-layout header > div:first-child {
+        display: none !important;
+    }
+    body:not(.force-desktop) #mobile-project-tabs-wrap {
+        order: -1 !important;
+        display: flex !important;
+    }
+    #mobile-project-tabs-wrap > div {
+        padding: 4px !important;
+        border-radius: 14px !important;
+    }
+    #mobile-project-tabs-wrap .project-tab-btn {
+        min-height: 36px;
+        font-size: 11px !important;
+        border-radius: 10px !important;
+    }
+
+    /* 2) Плавная шторка «Объекты» и карточка объекта (меньше 46dvh ↔ стандарт 70dvh ↔ 100dvh во весь экран) */
+    .mobile-sheet {
+        transition:
+            height 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+            max-height 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+            transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+            border-radius 0.25s ease !important;
+        will-change: transform, height;
+    }
+    .mobile-sheet.sheet-dragging {
+        transition: none !important;
+    }
+    .mobile-sheet.sheet-sidebar {
+        height: 70dvh;
+        max-height: 100dvh;
+        transform: translateY(100%);
+        z-index: 75 !important;
+    }
+    .mobile-sheet.sheet-sidebar.sheet-visible {
+        transform: translateY(0);
+    }
+    .mobile-sheet.sheet-sidebar.sheet-compact {
+        height: 46dvh !important;
+        max-height: 46dvh !important;
+    }
+    .mobile-sheet.sheet-sidebar.sheet-fullscreen {
+        height: 100dvh !important;
+        max-height: 100dvh !important;
+        border-top-left-radius: 0 !important;
+        border-top-right-radius: 0 !important;
+        padding-top: var(--safe-top) !important;
+    }
+    .mobile-sheet.sheet-detail {
+        max-height: 36dvh !important;
+        z-index: 60 !important;
+        background: rgba(10, 16, 26, 0.98) !important;
+    }
+    .mobile-sheet.sheet-detail.sheet-collapsed {
+        height: auto !important;
+        max-height: 142px !important;
+    }
+    .mobile-sheet.sheet-detail.sheet-fullscreen,
+    .mobile-sheet.sheet-detail.sheet-expanded {
+        height: 100dvh !important;
+        max-height: 100dvh !important;
+        border-top-left-radius: 0 !important;
+        border-top-right-radius: 0 !important;
+        padding-top: var(--safe-top) !important;
+    }
+
+    /* Стартовая верхняя плашка глобуса — растянута симметрично нижней панели */
+    .globe-ui-chrome.top-0 {
+        justify-content: center !important;
+    }
+    .globe-top-bar {
+        width: 100% !important;
+        max-width: 432px !important;
+        justify-content: space-between !important;
+        border-radius: 18px !important;
+    }
+
+    /* Тосты на телефоне — строго вверху под 4 кнопками выбора проекта, не перекрывают шторку */
+    #toast-box {
+        bottom: auto !important;
+        top: calc(64px + var(--safe-top)) !important;
+        z-index: 90 !important;
+    }
+
+    /* 3) Настройки карты — ровно во весь экран, без обрезания и вылезания */
+    #settings-modal {
+        padding: 0 !important;
+        align-items: stretch !important;
+        justify-content: stretch !important;
+        background: rgba(7, 13, 22, 0.98) !important;
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+        z-index: 85 !important;
+        pointer-events: auto !important;
+    }
+    #settings-modal * {
+        pointer-events: auto;
+    }
+    #controls-hint-toast {
+        z-index: 15 !important;
+    }
+    #settings-modal > .glass-panel {
+        width: 100% !important;
+        max-width: 100% !important;
+        height: 100dvh !important;
+        max-height: 100dvh !important;
+        border-radius: 0 !important;
+        border: none !important;
+        box-shadow: none !important;
+        background: linear-gradient(180deg, rgba(10, 17, 28, 0.99), rgba(6, 11, 20, 1)) !important;
+    }
+    #settings-modal > .glass-panel > div:first-child {
+        padding: calc(14px + var(--safe-top)) 16px 12px !important;
+    }
+    #settings-modal > .glass-panel > div:last-child {
+        padding: 16px 16px calc(28px + var(--safe-bottom)) !important;
+        -webkit-overflow-scrolling: touch;
+    }
+    #settings-modal .settings-seg-btn {
+        min-width: 0;
+        padding-left: 6px !important;
+        padding-right: 6px !important;
+        font-size: 11.5px !important;
+    }
+    #settings-modal #btn-close-settings {
+        width: 38px !important;
+        height: 38px !important;
+    }
+
+    /* 4) Сводка о проекте (досье) — полноэкранная адаптация под телефон */
+    #project-info-modal {
+        padding: 0 !important;
+        align-items: stretch !important;
+        justify-content: stretch !important;
+        background: rgba(7, 13, 22, 0.98) !important;
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+        z-index: 85 !important;
+        pointer-events: auto !important;
+    }
+    #project-info-modal > .glass-panel {
+        width: 100% !important;
+        max-width: 100% !important;
+        height: 100dvh !important;
+        max-height: 100dvh !important;
+        border-radius: 0 !important;
+        border: none !important;
+        box-shadow: none !important;
+        background: linear-gradient(180deg, rgba(10, 17, 28, 0.99), rgba(6, 11, 20, 1)) !important;
+    }
+    #project-info-modal > .glass-panel > div:first-child {
+        padding: calc(12px + var(--safe-top)) 14px 10px !important;
+    }
+    /* Убираем лишние плашки статуса и длинный подзаголовок в мобильной шапке Сводки */
+    #project-info-modal #proj-info-status,
+    #project-info-modal #proj-info-subtitle {
+        display: none !important;
+    }
+    #project-info-modal #proj-info-title {
+        font-size: 16px !important;
+        line-height: 1.25 !important;
+    }
+    /* Убираем кнопку «Начать чтение: ...» в мобильной версии */
+    #project-info-modal .proj-dossier-start-btn {
+        display: none !important;
+    }
+    #project-info-modal #btn-close-proj-info {
+        width: 36px !important;
+        height: 36px !important;
+    }
+    #project-info-modal .proj-dossier-body,
+    #project-info-modal > .glass-panel > .overflow-y-auto {
+        padding: 12px 14px calc(28px + var(--safe-bottom)) !important;
+        -webkit-overflow-scrolling: touch;
+    }
+    /* Компактные прокручиваемые вкладки (Обзор, История, Бурение...) */
+    #project-info-modal .proj-dossier-tabs {
+        display: flex !important;
+        flex-wrap: nowrap !important;
+        overflow-x: auto !important;
+        -webkit-overflow-scrolling: touch;
+        touch-action: pan-x;
+        scroll-snap-type: x proximity;
+        gap: 6px !important;
+        padding: 7px 14px !important;
+        scrollbar-width: none;
+    }
+    #project-info-modal .proj-dossier-tabs::-webkit-scrollbar {
+        display: none;
+    }
+    #project-info-modal .proj-dossier-tabs > button {
+        flex: 0 0 auto !important;
+        white-space: nowrap !important;
+        padding: 6px 10px !important;
+        font-size: 11px !important;
+        border-radius: 10px !important;
+        scroll-snap-align: center;
+    }
+    #project-info-modal .proj-dossier-columns,
+    #project-info-modal .proj-dossier-grid {
+        display: flex !important;
+        flex-direction: column !important;
+        gap: 12px !important;
+    }
+    /* Чиним аккордеоны («Как строили Орлан и Беркут» + бейдж «Международная кооперация»): текст на 100% ширины! */
+    #project-info-modal .dossier-topic-acc-summary {
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: stretch !important;
+        gap: 8px !important;
+        padding: 12px 14px !important;
+    }
+    #project-info-modal .dossier-topic-acc-summary > :first-child {
+        width: 100% !important;
+        min-width: 0 !important;
+    }
+    #project-info-modal .dossier-topic-acc-summary > :last-child {
+        order: -1 !important;
+        width: 100% !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        gap: 8px !important;
+    }
+    #project-info-modal .dossier-topic-acc-sub {
+        width: 100% !important;
+        font-size: 12.5px !important;
+        line-height: 1.5 !important;
+    }
+    #project-info-modal .dossier-topic-head {
+        flex-direction: column !important;
+        align-items: flex-start !important;
+        gap: 6px !important;
+    }
+    #project-info-modal .dossier-details-summary {
+        flex-wrap: wrap !important;
+        gap: 6px !important;
+    }
+    #project-info-modal #proj-info-metrics {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 8px !important;
+    }
+    /* Удобная прокрутка таблиц пальцем влево-вправо */
+    #project-info-modal .dossier-table-wrap {
+        display: block !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        overflow-x: auto !important;
+        -webkit-overflow-scrolling: touch !important;
+        touch-action: pan-x pan-y !important;
+    }
+    #project-info-modal .dossier-table {
+        display: table !important;
+        width: max-content !important;
+        min-width: 100% !important;
+        border-collapse: collapse !important;
+        font-size: 11.5px !important;
+    }
+    #project-info-modal .dossier-table th,
+    #project-info-modal .dossier-table td {
+        padding: 8px 10px !important;
+        min-width: 125px;
+        max-width: 220px;
+        white-space: normal !important;
+        word-break: break-word;
+    }
+    #project-info-modal img,
+    #detail-card img {
+        max-width: 100%;
+    }
+    #project-info-modal .dossier-ov-photo-tile img,
+    #project-info-modal .dossier-photo-thumb {
+        width: 100% !important;
+        height: 100% !important;
+        object-fit: cover !important;
+    }
+    #detail-card #card-operator-logo {
+        height: 18px !important;
+        max-height: 18px !important;
+        width: auto !important;
+        max-width: 110px !important;
+        object-fit: contain !important;
+    }
+    #project-info-modal .proj-dossier-footer-row {
+        flex-direction: column !important;
+        align-items: stretch !important;
+        gap: 10px !important;
+    }
+
+    /* 5) Симметричные «Условные обозначения карты» внизу шторки: зеркало шапки «Инфраструктура на карте» */
+    #sidebar-legend-wrap {
+        padding: 10px 14px calc(10px + var(--safe-bottom)) !important;
+    }
+    #sidebar-legend-card {
+        background: transparent !important;
+        border: none !important;
+        border-radius: 0 !important;
+        padding: 0 !important;
+    }
+    #sidebar-legend-header {
+        cursor: pointer;
+        user-select: none;
+        -webkit-tap-highlight-color: transparent;
+    }
+    #sidebar-legend-title {
+        font-size: 12px !important;
+        font-weight: 700 !important;
+        color: #e2e8f0 !important;
+        letter-spacing: 0.05em !important;
+    }
+    #sidebar-legend-card:not(.legend-expanded) {
+        gap: 0 !important;
+    }
+    #sidebar-legend-card:not(.legend-expanded) > #sidebar-legend-grid {
+        display: none !important;
+        margin-top: 0 !important;
+    }
+    #sidebar-legend-card.legend-expanded > #sidebar-legend-grid {
+        display: grid !important;
+        margin-top: 10px !important;
+        padding: 10px 12px !important;
+        border-radius: 12px !important;
+        background: rgba(255, 255, 255, 0.03) !important;
+        border: 1px solid rgba(255, 255, 255, 0.08) !important;
+    }
+}
+
+/* Дублируем ключевые правила для принудительного режима body.force-mobile */
+body.force-mobile #detail-card #card-operator-logo {
+    height: 18px !important;
+    max-height: 18px !important;
+    width: auto !important;
+    max-width: 110px !important;
+    object-fit: contain !important;
+}
+body.force-mobile #btn-toggle-legend {
+    display: flex !important;
+}
+body.force-mobile #sidebar-legend-wrap {
+    padding: 10px 14px calc(10px + var(--safe-bottom)) !important;
+}
+body.force-mobile #sidebar-legend-card {
+    background: transparent !important;
+    border: none !important;
+    border-radius: 0 !important;
+    padding: 0 !important;
+}
+body.force-mobile #sidebar-legend-header {
+    cursor: pointer;
+}
+body.force-mobile #sidebar-legend-title {
+    font-size: 12px !important;
+    font-weight: 700 !important;
+    color: #e2e8f0 !important;
+    letter-spacing: 0.05em !important;
+}
+body.force-mobile #sidebar-legend-card:not(.legend-expanded) > #sidebar-legend-grid {
+    display: none !important;
+    margin-top: 0 !important;
+}
+body.force-mobile #sidebar-legend-card.legend-expanded > #sidebar-legend-grid {
+    display: grid !important;
+    margin-top: 10px !important;
+    padding: 10px 12px !important;
+    border-radius: 12px !important;
+    background: rgba(255, 255, 255, 0.03) !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+body.force-mobile #hud-layout header > div:first-child {
+    display: none !important;
+}
+body.force-mobile #mobile-project-tabs-wrap {
+    order: -1 !important;
+    display: flex !important;
+}
+body.force-mobile .mobile-sheet.sheet-sidebar.sheet-compact {
+    height: 46dvh !important;
+    max-height: 46dvh !important;
+}
+body.force-mobile .mobile-sheet.sheet-sidebar.sheet-fullscreen,
+body.force-mobile .mobile-sheet.sheet-detail.sheet-fullscreen {
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    border-top-left-radius: 0 !important;
+    border-top-right-radius: 0 !important;
+    padding-top: var(--safe-top) !important;
+}
+body.force-mobile #settings-modal,
+body.force-mobile #project-info-modal {
+    padding: 0 !important;
+    align-items: stretch !important;
+    justify-content: stretch !important;
+    z-index: 85 !important;
+    pointer-events: auto !important;
+}
+body.force-mobile #settings-modal > .glass-panel,
+body.force-mobile #project-info-modal > .glass-panel {
+    width: 100% !important;
+    max-width: 100% !important;
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    border-radius: 0 !important;
+    border: none !important;
+}
+
+/* Гарантируем видимость ПК-шапки, если пользователь на узком экране (телефоне) явно выбрал режим «ПК» */
+body.force-desktop #hud-layout header > div:first-child {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+}
+body.force-desktop #brand-left-group,
+body.force-desktop #right-controls-group {
+    display: flex !important;
+}
+body.force-desktop #mobile-project-tabs-wrap,
+body.force-desktop #mobile-dock {
+    display: none !important;
+}
+
+/* Оптимизация HUD и 3D-канваса для слабых ПК (режим «Эконом» и тихий авто-режим на Intel UHD):
+   убираем тяжёлый backdrop-filter и полноэкранный CSS-filter поверх WebGL */
+body.gfx-eco-hud #canvas-container canvas {
+    filter: none !important;
+}
+body.gfx-eco-hud #scene-fx-overlay {
+    display: none !important;
+}
+body.gfx-eco-hud .glass-panel,
+body.gfx-eco-hud #project-info-modal > .glass-panel,
+body.gfx-eco-hud #three-brothers-card {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background-color: rgba(11, 18, 30, 0.94) !important;
+}
+body.gfx-eco-hud .marker-badge {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background-color: rgba(11, 18, 30, 0.9) !important;
+}
+
+/* Уважение системной настройки «Уменьшение движения» */
+@media (prefers-reduced-motion: reduce) {
+    #hud-layout *,
+    #hud-layout *::before,
+    #hud-layout *::after,
+    #project-info-modal,
+    #project-info-modal *,
+    #link-fallback-modal,
+    #link-fallback-modal *,
+    #compass-floating-wrap,
+    #map-scale-bar,
+    #controls-hint-toast,
+    #cinema-exit-btn,
+    #three-brothers-card,
+    #toast-box {
+        transition: none !important;
+        animation: none !important;
+    }
 }

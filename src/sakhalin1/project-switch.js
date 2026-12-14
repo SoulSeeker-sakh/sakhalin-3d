@@ -7,24 +7,29 @@ function ensureSakhalin1Built() {
     scene.add(sakhalin1Group);
 
     buildFarEastMainland();
+    if (typeof buildFarEastCoastalSurf === 'function') buildFarEastCoastalSurf();
     buildFarEastBackdrop();
     buildSakhalin1FacilitiesAndShip();
     buildSakhalin1Pipelines();
+    if (typeof pruneSakhalinTaigaNearS1Pipes === 'function') pruneSakhalinTaigaNearS1Pipes();
     buildSakhalin1SubseaStructures();
     buildNeighborLandsAndKurils();
     buildSakhalin1Clouds();
     buildFarEastNightAtmosphere();
     buildSakhalin1SeaIce();
+    buildFarEastAlive();
     buildFarEastTaiga();
     createSakhalin1DomMarkers();
     buildSakhalin1NauticalGrid();
-    buildFarEastAlive();
     if (typeof syncSakhalin3RusskyGrs === 'function') {
         syncSakhalin3RusskyGrs();
     }
     if (typeof updateDomMarkersForLang === 'function') {
         updateDomMarkersForLang();
     }
+    // Снимаем кэши чистых исходных материалов (opacity = 1.0) ДО первичного приглушения фоновых проектов!
+    ensureCrossfadeCaches();
+    ensureMainlandFadeCache();
     syncProjectVisualTargets(true);
     snapMainlandFade(activeProject === 'sakhalin1' || activeProject === 'shv');
     applyFarEastProjectVisibility();
@@ -38,7 +43,7 @@ try {
 } catch (_) {}
 const BG_PROJECT_DIM_ALPHA = 0.26;
 const ISLAND_ONLY_S1_IDS = new Set(['s1-odoptu', 's1-berkut', 's1-orlan', 's1-chayvo', 's3-pdk', 's3-south-kirinskoye', 's3-btk', 's3-gks']);
-const ISLAND_ONLY_S1_PIPES = new Set(['s1-shelf', 's3-subsea']);
+const ISLAND_ONLY_S1_PIPES = new Set(['s1-shelf', 's3-subsea', 's3-gas-btk-gks']);
 
 function applyLocalDimEntries(entries, dimAlpha, disableDepthWriteDuringFade = false) {
     if (!entries) return;
@@ -76,6 +81,8 @@ function getFacilityProjectKey(facId) {
 }
 
 function getPipeProjectKey(chainTag) {
+    if (chainTag === 's1-gas-chayvo-gks') return 'shv';
+    if (chainTag === 's3-gas-btk-gks') return 'sakhalin3';
     if (typeof PROJECT_DEFAULT_PIPES !== 'undefined') {
         if (PROJECT_DEFAULT_PIPES.sakhalin1 && PROJECT_DEFAULT_PIPES.sakhalin1.includes(chainTag)) return 'sakhalin1';
         if (PROJECT_DEFAULT_PIPES.sakhalin3 && PROJECT_DEFAULT_PIPES.sakhalin3.includes(chainTag)) return 'sakhalin3';
@@ -123,7 +130,8 @@ function applyFarEastProjectVisibility() {
             entry.group.visible = shipA > 0.02;
             return;
         }
-        const pKey = getFacilityProjectKey(id);
+        const isInActiveTab = isFE && activeIds.includes(id);
+        const pKey = isInActiveTab ? activeProject : getFacilityProjectKey(id);
         let effA = projectVisualFade.alpha[pKey] !== undefined ? projectVisualFade.alpha[pKey] : 0;
         if (!ISLAND_ONLY_S1_IDS.has(id)) {
             effA *= mlVisA;
@@ -186,7 +194,14 @@ function applyFarEastProjectVisibility() {
         for (let i = 0; i < s1ProjectExtraObjects.length; i++) {
             const item = s1ProjectExtraObjects[i];
             if (!item || !item.mesh) continue;
-            const isIslandExtra = item.projects.includes('sakhalin3');
+            const isSubseaSubGroup = (
+                (typeof s1SubseaS1Group !== 'undefined' && item.mesh === s1SubseaS1Group) ||
+                (typeof s1SubseaS3Group !== 'undefined' && item.mesh === s1SubseaS3Group) ||
+                (typeof s1SubseaShvGroup !== 'undefined' && item.mesh === s1SubseaShvGroup)
+            );
+            // Подводные фундаменты шельфа Сахалина (S1 Беркут/Орлан и S3 ПДК) всегда островные — не зависят от материка mlVisA!
+            const isIslandExtra = item.projects.includes('sakhalin3') ||
+                (typeof s1SubseaS1Group !== 'undefined' && item.mesh === s1SubseaS1Group);
             let bestA = 0;
             for (let j = 0; j < item.projects.length; j++) {
                 const pk = item.projects[j];
@@ -200,8 +215,26 @@ function applyFarEastProjectVisibility() {
             } else {
                 if (!item._fadeMats) item._fadeMats = collectFadeMaterials(item.mesh);
                 item.mesh.visible = true;
-                applyLocalDimEntries(item._fadeMats, bestA, false);
+                // Компенсируем слой воды X-Ray для приглушённых фоновых фундаментов, чтобы они чётко читались в тон платформе
+                const effSubA = (isSubseaSubGroup && bestA < 0.99) ? Math.min(0.42, bestA * 1.45) : bestA;
+                applyLocalDimEntries(item._fadeMats, effSubA, false);
             }
+        }
+    }
+
+    // 4B. Подводные фундаменты и скважины «Сахалин-2» (ПА-Б, ПА-А, ЛУН-А):
+    //     на вкладке S2 — 100%, на других вкладках при включённых соседних проектах — приглушённо в тон платформам!
+    if (typeof subseaS2Group !== 'undefined' && subseaS2Group) {
+        const s2SubA = projectVisualFade.alpha.sakhalin2 !== undefined
+            ? projectVisualFade.alpha.sakhalin2
+            : (activeProject === 'sakhalin2' ? 1.0 : (showBackgroundProjects ? BG_PROJECT_DIM_ALPHA : 0.0));
+        if (s2SubA <= 0.01) {
+            subseaS2Group.visible = false;
+        } else {
+            if (!subseaS2Group._fadeMats) subseaS2Group._fadeMats = collectFadeMaterials(subseaS2Group);
+            subseaS2Group.visible = true;
+            const effS2SubA = s2SubA < 0.99 ? Math.min(0.42, s2SubA * 1.45) : 1.0;
+            applyLocalDimEntries(subseaS2Group._fadeMats, effS2SubA, false);
         }
     }
 
@@ -294,31 +327,56 @@ const projectCrossfade = {
 };
 
 // Собираем уникальные видимые материалы внутри группы один раз для мгновенного плавного фейда
-function collectFadeMaterials(rootGroup) {
+function collectFadeMaterials(rootGroup, skipGroups) {
     if (!rootGroup) return [];
     const seen = new Set();
     const list = [];
+    const skipSet = (skipGroups && skipGroups.length) ? new Set(skipGroups.filter(Boolean)) : null;
+    const pipeMatSet = new Set();
+    if (typeof pipelineSegments !== 'undefined' && Array.isArray(pipelineSegments)) {
+        for (let p = 0; p < pipelineSegments.length; p++) {
+            if (pipelineSegments[p] && pipelineSegments[p].mat) pipeMatSet.add(pipelineSegments[p].mat);
+        }
+    }
+    if (typeof s1PipelineSegments !== 'undefined' && Array.isArray(s1PipelineSegments)) {
+        for (let p = 0; p < s1PipelineSegments.length; p++) {
+            if (s1PipelineSegments[p] && s1PipelineSegments[p].mat) pipeMatSet.add(s1PipelineSegments[p].mat);
+        }
+    }
+    function isInsideSkipped(node) {
+        if (!skipSet) return false;
+        let cur = node;
+        while (cur) {
+            if (skipSet.has(cur)) return true;
+            if (cur === rootGroup) break;
+            cur = cur.parent;
+        }
+        return false;
+    }
     rootGroup.traverse(obj => {
-        if (!obj.material) return;
+        if (!obj.material || isInsideSkipped(obj)) return;
+        if (obj.userData && obj.userData.isSearchlightBeam) return;
         const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
         for (let i = 0; i < mats.length; i++) {
             const m = mats[i];
-            if (!m || seen.has(m) || m.visible === false) continue;
+            if (!m || seen.has(m) || m.visible === false || m.isShaderMaterial) continue;
             // Материалы ночного свечения и льдин управляются отдельно с учётом сезона/ночи
             if (
                 m === s1CityLightsMat ||
                 m === s1NightHalosMat ||
                 m === s1NeighborLightsMat ||
-                (s1SeaIceMesh && m === s1SeaIceMesh.material)
+                (s1SeaIceMesh && m === s1SeaIceMesh.material) ||
+                (typeof s1SeaIceDayMesh !== 'undefined' && s1SeaIceDayMesh && m === s1SeaIceDayMesh.material)
             ) {
                 continue;
             }
             seen.add(m);
+            const forceOpaque = Boolean((m.userData && m.userData._shipOpaque) || pipeMatSet.has(m));
             list.push({
                 mat: m,
-                origTransparent: Boolean(m.transparent),
-                origOpacity: m.opacity !== undefined ? m.opacity : 1.0,
-                origDepthWrite: m.depthWrite !== undefined ? Boolean(m.depthWrite) : true
+                origTransparent: forceOpaque ? false : Boolean(m.transparent),
+                origOpacity: forceOpaque ? 1.0 : (m.opacity !== undefined ? m.opacity : 1.0),
+                origDepthWrite: forceOpaque ? true : (m.depthWrite !== undefined ? Boolean(m.depthWrite) : true)
             });
         }
     });
@@ -349,14 +407,40 @@ function applyGroupFadeAlpha(group, entries, alpha, isS1Group) {
         }
     }
 
+    if (!isS1Group && !isFading && typeof pipelineSegments !== 'undefined' && !activeFacilityId) {
+        for (let i = 0; i < pipelineSegments.length; i++) {
+            const seg = pipelineSegments[i];
+            if (seg && seg.mat) {
+                if (seg.mat.transparent) {
+                    seg.mat.transparent = false;
+                    seg.mat.needsUpdate = true;
+                }
+                seg.mat.depthWrite = true;
+                seg.mat.opacity = 1.0;
+            }
+        }
+    }
+
     if (isS1Group) {
         const mlAlpha = (typeof mainlandFade !== 'undefined') ? mainlandFade.alpha : ((activeProject === 'sakhalin1' || activeProject === 'shv') ? 1 : 0);
         const effMainland = a * mlAlpha;
         if (s1SeaIceMesh && s1SeaIceMesh.material) {
             const wMix = (typeof winterMix !== 'undefined') ? winterMix : (isWinterMode ? 1.0 : 0.0);
             const iceTarget = wMix * wMix * (3.0 - 2.0 * wMix);
-            s1SeaIceMesh.visible = iceTarget > 0.015 && effMainland > 0.02;
-            s1SeaIceMesh.material.opacity = iceTarget * effMainland;
+            const nEase = nightMix * nightMix * (3.0 - 2.0 * nightMix);
+            s1SeaIceMesh.visible = iceTarget * nEase > 0.015 && effMainland > 0.02;
+            s1SeaIceMesh.material.opacity = iceTarget * effMainland * nEase;
+            if (typeof s1SeaIceDayMesh !== 'undefined' && s1SeaIceDayMesh && s1SeaIceDayMesh.material) {
+                const dEase = 1.0 - nEase;
+                s1SeaIceDayMesh.visible = iceTarget * dEase > 0.015 && effMainland > 0.02;
+                s1SeaIceDayMesh.material.opacity = iceTarget * effMainland * dEase;
+            }
+            if (typeof seaIceMesh !== 'undefined' && seaIceMesh && seaIceMesh.material) {
+                const s2IceAlpha = Math.max(0, 1.0 - effMainland);
+                const unifiedAlpha = Math.max(s2IceAlpha, nEase);
+                seaIceMesh.visible = iceTarget > 0.015 && unifiedAlpha > 0.02;
+                seaIceMesh.material.opacity = iceTarget * unifiedAlpha;
+            }
         }
         if (s1CityLightsGroup && s1CityLightsMat) {
             s1CityLightsGroup.visible = (nightMix > 0.03) && effMainland > 0.02;
@@ -465,8 +549,11 @@ function ensureMainlandFadeCache() {
     if (mainlandFade.entries || !sakhalin1Built) return;
     const seen = new Set();
     const list = [];
+    const skipList = (typeof s1DetailInfra !== 'undefined' && s1DetailInfra && s1DetailInfra.group)
+        ? [s1DetailInfra.group]
+        : null;
     getMainlandRootList().forEach(root => {
-        const sub = collectFadeMaterials(root);
+        const sub = collectFadeMaterials(root, skipList);
         for (let i = 0; i < sub.length; i++) {
             if (!seen.has(sub[i].mat)) {
                 seen.add(sub[i].mat);
@@ -521,8 +608,20 @@ function applyMainlandFadeAlpha(alpha) {
     if (s1SeaIceMesh && s1SeaIceMesh.material) {
         const wMix = (typeof winterMix !== 'undefined') ? winterMix : (isWinterMode ? 1.0 : 0.0);
         const iceTarget = wMix * wMix * (3.0 - 2.0 * wMix);
-        s1SeaIceMesh.visible = iceTarget > 0.015 && visualA > 0.02;
-        s1SeaIceMesh.material.opacity = iceTarget * visualA;
+        const nEase = nightMix * nightMix * (3.0 - 2.0 * nightMix);
+        s1SeaIceMesh.visible = iceTarget * nEase > 0.015 && visualA > 0.02;
+        s1SeaIceMesh.material.opacity = iceTarget * visualA * nEase;
+        if (typeof s1SeaIceDayMesh !== 'undefined' && s1SeaIceDayMesh && s1SeaIceDayMesh.material) {
+            const dEase = 1.0 - nEase;
+            s1SeaIceDayMesh.visible = iceTarget * dEase > 0.015 && visualA > 0.02;
+            s1SeaIceDayMesh.material.opacity = iceTarget * visualA * dEase;
+        }
+        if (typeof seaIceMesh !== 'undefined' && seaIceMesh && seaIceMesh.material) {
+            const s2IceAlpha = Math.max(0, 1.0 - visualA);
+            const unifiedAlpha = Math.max(s2IceAlpha, nEase);
+            seaIceMesh.visible = iceTarget > 0.015 && unifiedAlpha > 0.02;
+            seaIceMesh.material.opacity = iceTarget * unifiedAlpha;
+        }
     }
     if (s1CityLightsGroup && s1CityLightsMat) {
         s1CityLightsGroup.visible = (nightMix > 0.03) && visualA > 0.02;
@@ -535,6 +634,15 @@ function applyMainlandFadeAlpha(alpha) {
     if (s1NeighborLightsGroup && s1NeighborLightsMat) {
         s1NeighborLightsGroup.visible = (nightMix > 0.03) && visualA > 0.02;
         s1NeighborLightsMat.opacity = nightMix * 0.90 * visualA;
+    }
+    if (window.s1CoastalSurfMesh) {
+        window.s1CoastalSurfMesh.visible = vis && visualA > 0.02;
+        if (window.s1CoastalSurfOpacity) {
+            window.s1CoastalSurfOpacity.value = visualA;
+        }
+    }
+    if (waterUniforms && waterUniforms.uFarEastShelfAlpha) {
+        waterUniforms.uFarEastShelfAlpha.value = visualA;
     }
 }
 
@@ -629,14 +737,20 @@ function updateProjectCrossfade(dt) {
     }
 }
 
-function switchProjectTab(projectKey) {
+function switchProjectTab(projectKey, options = {}) {
     if (projectKey !== 'sakhalin1' && projectKey !== 'sakhalin2' && projectKey !== 'sakhalin3' && projectKey !== 'shv') return;
     if (activeProject === projectKey) return;
 
+    const fromTour = Boolean(options && options.fromTour);
+    const skipCameraFly = Boolean(options && options.skipCameraFly);
+    const fromDossierJump = Boolean(options && options.fromDossierJump);
+    if (!fromDossierJump && typeof window !== 'undefined') {
+        window._dossierReturnContext = null;
+    }
     const prevProject = activeProject;
     const wasFarEast = isFarEastProject(prevProject);
 
-    if (tourState.active) stopAutoTour(false);
+    if (tourState.active && !fromTour) stopAutoTour(false);
     closeDetailCard();
     closeMobileSidebar();
 
@@ -680,14 +794,11 @@ function switchProjectTab(projectKey) {
     if (s1NauticalGridGroup) {
         s1NauticalGridGroup.visible = isGridVisible && isS1;
     }
-    if (subseaS2Group) {
-        subseaS2Group.visible = !isS1;
-    }
     if (s1SubseaGroup) {
         s1SubseaGroup.visible = isSubseaMode;
     }
     if (subseaSeabedMesh) {
-        subseaSeabedMesh.scale.set(isS1 ? 3.2 : 1.0, isS1 ? 3.2 : 1.0, 1.0);
+        subseaSeabedMesh.scale.set(3.2, 3.2, 1.0);
     }
     const anivaEntry = facilityModelsMap.get('aniva-lighthouse');
     if (anivaEntry) {
@@ -710,7 +821,14 @@ function switchProjectTab(projectKey) {
     }
 
     if (controls) {
-        controls.maxDistance = isWideFarEast ? 920 : 420;
+        const targetMax = isWideFarEast ? 920 : 420;
+        if (typeof setSoftCameraMaxDistance === 'function') {
+            setSoftCameraMaxDistance(targetMax);
+        } else {
+            window._targetMaxDistance = targetMax;
+            const curDist = camera ? camera.position.distanceTo(controls.target) : 0;
+            controls.maxDistance = targetMax >= controls.maxDistance ? targetMax : Math.max(targetMax, curDist + 16);
+        }
     }
 
     const activeClsMap = {
@@ -733,11 +851,12 @@ function switchProjectTab(projectKey) {
     const brandSub = document.getElementById('header-brand-sub');
     const brandTitle = document.getElementById('header-brand-title');
     const resetText = document.getElementById('desktop-reset-text');
+    const en = (typeof isEn === 'function' && isEn());
     const headerMeta = {
         sakhalin2: {
-            sub: 'Сахалинская Энергия',
-            title: 'о. Сахалин — «Сахалин-2»',
-            reset: 'Обзор',
+            sub: en ? 'Sakhalin Energy' : 'Сахалинская Энергия',
+            title: en ? 'Oil Production & LNG Plant' : 'Добыча нефти и завод СПГ',
+            reset: en ? 'Reset' : 'Обзор',
             accent: '#34d399', wave: '#a7f3d0', dot: '#6ee7b7',
             cssAccent: '#10b981', cssSoft: 'rgba(16,185,129,0.18)', cssBorder: 'rgba(52,211,153,0.48)', cssGlow: 'rgba(16,185,129,0.24)', cssText: '#6ee7b7',
             bg: 'linear-gradient(135deg, rgba(16,185,129,0.22), rgba(15,23,42,0.92))',
@@ -745,9 +864,9 @@ function switchProjectTab(projectKey) {
             subCls: 'text-emerald-400', badgeBg: 'rgba(16,185,129,0.20)', badgeText: '#6ee7b7', badgeBorder: 'rgba(52,211,153,0.35)'
         },
         sakhalin1: {
-            sub: 'Шельф и экспорт нефти',
-            title: 'Проект «Сахалин-1»',
-            reset: 'Обзор',
+            sub: en ? 'Sakhalin-1 LLC' : 'ООО «Сахалин-1»',
+            title: en ? 'Offshore Oil & Export' : 'Шельф и экспорт нефти',
+            reset: en ? 'Reset' : 'Обзор',
             accent: '#fb923c', wave: '#fed7aa', dot: '#fdba74',
             cssAccent: '#f97316', cssSoft: 'rgba(249,115,22,0.18)', cssBorder: 'rgba(251,146,60,0.50)', cssGlow: 'rgba(249,115,22,0.26)', cssText: '#fdba74',
             bg: 'linear-gradient(135deg, rgba(249,115,22,0.24), rgba(15,23,42,0.92))',
@@ -755,9 +874,9 @@ function switchProjectTab(projectKey) {
             subCls: 'text-orange-400', badgeBg: 'rgba(249,115,22,0.20)', badgeText: '#fdba74', badgeBorder: 'rgba(251,146,60,0.38)'
         },
         sakhalin3: {
-            sub: 'Подводная добыча • ПДК',
-            title: 'Проект «Сахалин-3»',
-            reset: 'Обзор',
+            sub: en ? 'Gazprom Dobycha Shelf' : 'Газпром добыча шельф',
+            title: en ? 'Subsea Gas Production' : 'Подводная добыча газа',
+            reset: en ? 'Reset' : 'Обзор',
             accent: '#38bdf8', wave: '#bae6fd', dot: '#7dd3fc',
             cssAccent: '#38bdf8', cssSoft: 'rgba(56,189,248,0.18)', cssBorder: 'rgba(56,189,248,0.50)', cssGlow: 'rgba(56,189,248,0.26)', cssText: '#7dd3fc',
             bg: 'linear-gradient(135deg, rgba(56,189,248,0.24), rgba(15,23,42,0.92))',
@@ -765,9 +884,9 @@ function switchProjectTab(projectKey) {
             subCls: 'text-sky-400', badgeBg: 'rgba(56,189,248,0.20)', badgeText: '#7dd3fc', badgeBorder: 'rgba(56,189,248,0.38)'
         },
         shv: {
-            sub: 'Магистральный газопровод',
-            title: 'МГП Сахалин — Владивосток',
-            reset: 'Обзор',
+            sub: en ? 'Gazprom' : 'Газпром',
+            title: en ? 'Trunk Gas Pipeline' : 'Магистральный газопровод',
+            reset: en ? 'Reset' : 'Обзор',
             accent: '#f87171', wave: '#fecaca', dot: '#fca5a5',
             cssAccent: '#ef4444', cssSoft: 'rgba(239,68,68,0.18)', cssBorder: 'rgba(248,113,113,0.50)', cssGlow: 'rgba(239,68,68,0.26)', cssText: '#fca5a5',
             bg: 'linear-gradient(135deg, rgba(239,68,68,0.24), rgba(15,23,42,0.92))',
@@ -782,6 +901,7 @@ function switchProjectTab(projectKey) {
         rs.setProperty('--proj-accent-border', headerMeta.cssBorder);
         rs.setProperty('--proj-accent-glow', headerMeta.cssGlow);
         rs.setProperty('--proj-accent-text', headerMeta.cssText);
+        rs.setProperty('--cta-text', activeProject === 'shv' ? '#ffffff' : '#03111f');
     }
     if (brandSub) {
         brandSub.textContent = headerMeta.sub;
@@ -827,21 +947,31 @@ function switchProjectTab(projectKey) {
     if (fOn) fOn.textContent = `Берег (${cntOn})`;
     if (fMar) fMar.textContent = `Флот (${cntMar})`;
 
+    // Если открыта сводка «О проекте», сразу обновляем её под выбранный проект
+    const projDrawer = document.getElementById('project-info-modal');
+    if (projDrawer && !projDrawer.classList.contains('hidden') && typeof openProjectInfoModal === 'function') {
+        openProjectInfoModal(true);
+    }
+
     if (typeof renderProjectLegend === 'function') {
         renderProjectLegend(activeProject, typeof isEn === 'function' && isEn());
     }
 
-    const presetBtns = document.querySelectorAll('.preset-region-btn');
-    if (presetBtns.length === 3) {
-        const pLabels = {
-            sakhalin2: ['Сев. шельф', 'Поясок', 'Залив Анива'],
-            sakhalin1: ['Шельф S1', 'Де-Кастри', 'Чайво'],
-            sakhalin3: ['Киринское', 'БТК S3', 'Ю.-Киринское'],
-            shv:       ['Невельского', 'Комс. / Хаб.', 'Влад. / Русский']
-        }[activeProject];
-        presetBtns[0].textContent = pLabels[0];
-        presetBtns[1].textContent = pLabels[1];
-        presetBtns[2].textContent = pLabels[2];
+    if (typeof renderPresetRegionButtons === 'function') {
+        renderPresetRegionButtons(activeProject, typeof isEn === 'function' && isEn());
+    } else {
+        const presetBtns = document.querySelectorAll('.preset-region-btn');
+        if (presetBtns.length === 3) {
+            const pLabels = {
+                sakhalin2: ['Сев. шельф', 'Поясок', 'Залив Анива'],
+                sakhalin1: ['Шельф S1', 'Де-Кастри', 'Чайво'],
+                sakhalin3: ['Киринское', 'БТК S3', 'Ю.-Киринское'],
+                shv:       ['Невельского', 'Комс. / Хаб.', 'Влад. / Русский']
+            }[activeProject];
+            presetBtns[0].textContent = pLabels[0];
+            presetBtns[1].textContent = pLabels[1];
+            presetBtns[2].textContent = pLabels[2];
+        }
     }
 
     currentFilter = 'all';
@@ -869,7 +999,14 @@ function switchProjectTab(projectKey) {
     const wasWide = (prevProject === 'sakhalin1' || prevProject === 'shv');
     const isWide = (activeProject === 'sakhalin1' || activeProject === 'shv');
     const cloudTargetPreset = isWide ? 'sakhalin1' : 'sakhalin2';
-    if (!isGlobeIntroActive && !isReturningToGlobe) {
+    if (skipCameraFly) {
+        if (!isGlobeIntroActive && !isReturningToGlobe) {
+            requestAnimationFrame(() => {
+                if (clock) clock.getDelta();
+                setWorldCloudsAperture(cloudTargetPreset, { duration: 1.5 });
+            });
+        }
+    } else if (!isGlobeIntroActive && !isReturningToGlobe) {
         if (wasWide === isWide) {
             // Переход внутри одного масштаба (Сахалин-2 <-> Сахалин-3 или Сахалин-1 <-> СХВ): мягкий перелёт камеры к точке интереса
             // Обязательно через requestAnimationFrame + сброс clock.getDelta(), чтобы ленивая сборка не вызывала скачок кадра!
@@ -924,18 +1061,27 @@ function updateMarkersPosition() {
     const height = viewportHeight;
     const isS1 = isFarEastProject();
     const camDist = (camera && controls) ? camera.position.distanceTo(controls.target) : 300;
-    const s1ZoomScale = isMobileViewport() ? 1.22 : 1.0;
+    const mobile = isMobileViewport();
+    const s1ZoomScale = mobile ? 1.22 : 1.0;
     const s1IsFar = isS1 && camDist > 265 * s1ZoomScale;
     const s1IsMid = isS1 && camDist > 165 * s1ZoomScale && camDist <= 265 * s1ZoomScale;
     const s1IsVeryClose = isS1 && camDist < 105 * s1ZoomScale;
+    const s3IsFar = activeProject === 'sakhalin3' && camDist > 118 * s1ZoomScale;
 
-    const s2ZoomScale = isMobileViewport() ? 1.25 : 1.0;
+    const s2ZoomScale = mobile ? 1.25 : 1.0;
     const s2IsFar = !isS1 && camDist > 132 * s2ZoomScale;
     const s2IsMid = !isS1 && camDist > 82 * s2ZoomScale && camDist <= 132 * s2ZoomScale;
 
+    // Субпиксельная точность проекции убирает «ступенчатое» дёрганье маркеров, а порог сдвига экономит CPU/композитинг
+    const snapSubPx = (v) => Math.round(v * 10) * 0.1;
+    const isEcoMarkers = (typeof graphicsQualityMode !== 'undefined' && graphicsQualityMode === 'low');
+    const moveEps = isEcoMarkers ? 0.8 : 0.35;
+    const overlapHalfW = mobile ? 56 : 74;
+    const overlapHalfH = mobile ? 16 : 19;
+
     for (let i = 0; i < cityDomList.length; i++) {
         const item = cityDomList[i];
-        const sakhCityName = item.el.textContent || '';
+        const sakhCityName = item._cachedName !== undefined ? item._cachedName : (item._cachedName = item.el.textContent || '');
         const hideSakhCityInS1 = isS1 && (
             s1IsFar ||
             (s1IsMid && sakhCityName !== 'Южно-Сахалинск' && sakhCityName !== 'Оха' && sakhCityName !== 'Ноглики')
@@ -959,8 +1105,8 @@ function updateMarkersPosition() {
             }
             continue;
         }
-        const sx = Math.round((_projVec.x * 0.5 + 0.5) * width);
-        const sy = Math.round((-_projVec.y * 0.5 + 0.5) * height);
+        const sx = snapSubPx((_projVec.x * 0.5 + 0.5) * width);
+        const sy = snapSubPx((-_projVec.y * 0.5 + 0.5) * height);
         if (sx < -80 || sx > width + 80 || sy < -40 || sy > height + 40) {
             if (item.visible) {
                 item.el.style.display = 'none';
@@ -971,7 +1117,7 @@ function updateMarkersPosition() {
                 item.el.style.display = 'flex';
                 item.visible = true;
             }
-            if (sx !== item.lastX || sy !== item.lastY) {
+            if (Math.abs(sx - item.lastX) > moveEps || Math.abs(sy - item.lastY) > moveEps) {
                 item.el.style.transform = `translate3d(${sx}px, ${sy}px, 0)`;
                 item.lastX = sx;
                 item.lastY = sy;
@@ -1084,6 +1230,7 @@ function updateMarkersPosition() {
         return true;
     }
 
+    const s2Candidates = [];
     for (let i = 0; i < FACILITIES_DATA.length; i++) {
         const fac = FACILITIES_DATA[i];
         const entry = markerDomMap.get(fac.id);
@@ -1105,17 +1252,35 @@ function updateMarkersPosition() {
             continue;
         }
 
-        const sx = Math.round((_projVec.x * 0.5 + 0.5) * width);
-        const sy = Math.round((-_projVec.y * 0.5 + 0.5) * height);
+        const sx = snapSubPx((_projVec.x * 0.5 + 0.5) * width);
+        const sy = snapSubPx((-_projVec.y * 0.5 + 0.5) * height);
         if (sx < -120 || sx > width + 120 || sy < -60 || sy > height + 60) {
             stepDomFade(entry, 0, 'flex');
         } else {
-            if (stepDomFade(entry, targetA, 'flex')) {
-                if (sx !== entry.lastX || sy !== entry.lastY) {
-                    entry.el.style.transform = `translate3d(${sx}px, ${sy}px, 0) translate(-50%, -100%)`;
-                    entry.lastX = sx;
-                    entry.lastY = sy;
+            const prio = (fac.id === activeFacilityId) ? 3 : (isS2Primary ? 2 : 1);
+            s2Candidates.push({ entry, sx, sy, targetA, prio, isActive: fac.id === activeFacilityId });
+        }
+    }
+    s2Candidates.sort((a, b) => b.prio - a.prio);
+    const s2Placed = [];
+    for (let i = 0; i < s2Candidates.length; i++) {
+        const item = s2Candidates[i];
+        let effA = item.targetA;
+        if (effA > 0.02 && !item.isActive) {
+            for (let j = 0; j < s2Placed.length; j++) {
+                const p = s2Placed[j];
+                if (Math.abs(item.sx - p.sx) < overlapHalfW * 1.45 && Math.abs(item.sy - p.sy) < overlapHalfH * 1.65) {
+                    effA = 0;
+                    break;
                 }
+            }
+        }
+        if (effA > 0.02) s2Placed.push(item);
+        if (stepDomFade(item.entry, effA, 'flex')) {
+            if (Math.abs(item.sx - item.entry.lastX) > 0.05 || Math.abs(item.sy - item.entry.lastY) > 0.05) {
+                item.entry.el.style.transform = `translate3d(${item.sx}px, ${item.sy}px, 0) translate(-50%, -100%)`;
+                item.entry.lastX = item.sx;
+                item.entry.lastY = item.sy;
             }
         }
     }
@@ -1185,13 +1350,13 @@ function updateMarkersPosition() {
                 stepDomFade(cItem, 0, 'flex');
                 continue;
             }
-            const sx = Math.round((_projVec.x * 0.5 + 0.5) * width);
-            const sy = Math.round((-_projVec.y * 0.5 + 0.5) * height);
+            const sx = snapSubPx((_projVec.x * 0.5 + 0.5) * width);
+            const sy = snapSubPx((-_projVec.y * 0.5 + 0.5) * height);
             if (sx < -120 || sx > width + 120 || sy < -50 || sy > height + 50) {
                 stepDomFade(cItem, 0, 'flex');
             } else {
                 if (stepDomFade(cItem, targetCityA, 'flex')) {
-                    if (sx !== cItem.lastX || sy !== cItem.lastY) {
+                    if (Math.abs(sx - cItem.lastX) > 0.05 || Math.abs(sy - cItem.lastY) > 0.05) {
                         cItem.el.style.transform = cItem.isCenter
                             ? `translate3d(${sx}px, ${sy}px, 0) translate(-50%, -50%)`
                             : `translate3d(${sx}px, ${sy}px, 0)`;
@@ -1205,18 +1370,33 @@ function updateMarkersPosition() {
         const activeProjIds = (typeof PROJECT_FACILITY_IDS !== 'undefined' && PROJECT_FACILITY_IDS[activeProject])
             ? PROJECT_FACILITY_IDS[activeProject]
             : null;
+        const s1Candidates = [];
         for (let i = 0; i < SAKHALIN1_FACILITIES_DATA.length; i++) {
             const fac = SAKHALIN1_FACILITIES_DATA[i];
             const entry = s1MarkerDomMap.get(fac.id);
             if (!entry || !fac.position) continue;
 
             const inCurrentTab = !activeProjIds || activeProjIds.includes(fac.id);
-            const isPrimaryHub =
-                activeProject === 'sakhalin1' ||
-                activeProject === 'sakhalin3' ||
-                fac.id === 's3-gks' || fac.id === 's3-ks-north' || fac.id === 's3-ks-mainland' || fac.id === 's3-ks-south' ||
-                fac.id === 's1-komsomolsk' || fac.id === 's1-khabarovsk' || fac.id === 's1-vladivostok' || fac.id === 's3-grs-russky';
-            const showByZoom = !s1IsFar || isPrimaryHub || fac.id === activeFacilityId || currentFilter !== 'all';
+            let isPrimaryHub = false;
+            let isMidHub = false;
+            if (activeProject === 'sakhalin1') {
+                isPrimaryHub = (fac.id === 's1-chayvo' || fac.id === 's1-dekastri');
+                isMidHub = (fac.id === 's1-odoptu' || fac.id === 's1-berkut');
+            } else if (activeProject === 'sakhalin3') {
+                isPrimaryHub = (fac.id === 's3-btk');
+                isMidHub = (fac.id === 's3-pdk' || fac.id === 's3-south-kirinskoye');
+            } else {
+                // СХВ: при отдалении оставляем ключевые разнесённые узлы маршрута
+                isPrimaryHub = (fac.id === 's3-gks' || fac.id === 's1-khabarovsk' || fac.id === 's1-vladivostok');
+                isMidHub = (fac.id === 's1-chayvo' || fac.id === 's1-komsomolsk' || fac.id === 's3-ks-mainland');
+            }
+            const isTabFar = (activeProject === 'sakhalin3') ? s3IsFar : s1IsFar;
+            const isTabMid = (activeProject === 'sakhalin3') ? false : s1IsMid;
+            const showByZoom =
+                fac.id === activeFacilityId ||
+                currentFilter !== 'all' ||
+                isPrimaryHub ||
+                (!isTabFar && (!isTabMid || isMidHub));
             const shouldShow = isS1 && inCurrentTab && areLabelsVisible && showByZoom && (currentFilter === 'all' || fac.category === currentFilter);
             const shipMult = (entry.shipFade !== undefined) ? entry.shipFade : 1.0;
             const isMainlandFac = !ISLAND_ONLY_S1_IDS.has(fac.id);
@@ -1231,21 +1411,618 @@ function updateMarkersPosition() {
                 continue;
             }
 
-            const sx = Math.round((_projVec.x * 0.5 + 0.5) * width);
-            const sy = Math.round((-_projVec.y * 0.5 + 0.5) * height);
+            const sx = snapSubPx((_projVec.x * 0.5 + 0.5) * width);
+            const sy = snapSubPx((-_projVec.y * 0.5 + 0.5) * height);
             if (sx < -130 || sx > width + 130 || sy < -60 || sy > height + 60) {
                 stepDomFade(entry, 0, 'flex');
             } else {
-                if (stepDomFade(entry, targetA, 'flex')) {
-                    if (sx !== entry.lastX || sy !== entry.lastY) {
-                        entry.el.style.transform = `translate3d(${sx}px, ${sy}px, 0) translate(-50%, -100%)`;
-                        entry.lastX = sx;
-                        entry.lastY = sy;
+                const prio = (fac.id === activeFacilityId) ? 4 : (isPrimaryHub ? 3 : (isMidHub ? 2 : 1));
+                s1Candidates.push({ entry, sx, sy, targetA, prio, isActive: fac.id === activeFacilityId });
+            }
+        }
+        s1Candidates.sort((a, b) => b.prio - a.prio);
+        const s1Placed = [];
+        for (let i = 0; i < s1Candidates.length; i++) {
+            const item = s1Candidates[i];
+            let effA = item.targetA;
+            if (effA > 0.02 && !item.isActive) {
+                for (let j = 0; j < s1Placed.length; j++) {
+                    const p = s1Placed[j];
+                    if (Math.abs(item.sx - p.sx) < overlapHalfW * 1.55 && Math.abs(item.sy - p.sy) < overlapHalfH * 1.75) {
+                        effA = 0;
+                        break;
+                    }
+                }
+            }
+            if (effA > 0.02) s1Placed.push(item);
+            if (stepDomFade(item.entry, effA, 'flex')) {
+                if (Math.abs(item.sx - item.entry.lastX) > 0.05 || Math.abs(item.sy - item.entry.lastY) > 0.05) {
+                    item.entry.el.style.transform = `translate3d(${item.sx}px, ${item.sy}px, 0) translate(-50%, -100%)`;
+                    item.entry.lastX = item.sx;
+                    item.entry.lastY = item.sy;
+                }
+            }
+        }
+    }
+}
+
+// =========================================================================
+// УМНЫЙ ПОИСК (SPOTLIGHT): RU+EN ВСЕГДА + ДАМЕРАУ–ЛЕВЕНШТЕЙН + ОПИСАНИЯ + ЧИПЫ
+// =========================================================================
+let smartSearchSelectedIdx = 0;
+let smartSearchLastResults = [];
+let smartSearchInputFocused = false;
+let _smartSearchIndexCache = null;
+let _smartSearchPreviewEl = null;
+
+const _KB_EN_TO_RU = {
+    q:'й', w:'ц', e:'у', r:'к', t:'е', y:'н', u:'г', i:'ш', o:'щ', p:'з', '[':'х', ']':'ъ',
+    a:'ф', s:'ы', d:'в', f:'а', g:'п', h:'р', j:'о', k:'л', l:'д', ';':'ж', "'":'э',
+    z:'я', x:'ч', c:'с', v:'м', b:'и', n:'т', m:'ь', ',':'б', '.':'ю', '`':'ё'
+};
+const _KB_RU_TO_EN = {};
+Object.keys(_KB_EN_TO_RU).forEach(k => { _KB_RU_TO_EN[_KB_EN_TO_RU[k]] = k; });
+
+const _NATURE_EN_TAGS = {
+    'three-brothers': 'three brothers rocks cape zhonkier alexandrovsk sakhalinsky sea stacks nature landmark',
+    'zhdanko-ridge':  'zhdanko ridge mountain waterfall poyasok isthmus nature landmark',
+    'cape-krillon':   'cape krillon krilyon lighthouse 1883 southwest tip sakhalin nature landmark'
+};
+
+const _SEARCH_QUICK_CHIPS = {
+    ru: ['СПГ', 'Беркут', 'Моликпак', 'Анива', 'Газпром', 'Де-Кастри'],
+    en: ['LNG', 'Berkut', 'Molikpaq', 'Aniva', 'Gazprom', 'De-Kastri']
+};
+
+function normalizeSearchText(str) {
+    return String(str || '')
+        .toLowerCase()
+        .replace(/ё/g, 'е')
+        .replace(/[«»"().,—–\-•/\\:;!?']/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+}
+
+function swapKeyboardLayout(str) {
+    const s = String(str || '').toLowerCase();
+    let hasLat = false, hasCyr = false;
+    for (let i = 0; i < s.length; i++) {
+        const ch = s[i];
+        if (ch >= 'a' && ch <= 'z') hasLat = true;
+        else if ((ch >= 'а' && ch <= 'я') || ch === 'ё') hasCyr = true;
+    }
+    const map = (hasLat && !hasCyr) ? _KB_EN_TO_RU : _KB_RU_TO_EN;
+    let out = '';
+    for (let i = 0; i < s.length; i++) {
+        out += map[s[i]] || s[i];
+    }
+    return out;
+}
+
+function translitLatToCyr(str) {
+    return String(str || '').toLowerCase()
+        .replace(/shch/g, 'щ').replace(/sch/g, 'щ').replace(/zh/g, 'ж').replace(/kh/g, 'х')
+        .replace(/ch/g, 'ч').replace(/sh/g, 'ш').replace(/yu/g, 'ю').replace(/ya/g, 'я')
+        .replace(/yo/g, 'е').replace(/ts/g, 'ц')
+        .replace(/[a-z]/g, ch => ({
+            a:'а', b:'б', c:'к', d:'д', e:'е', f:'ф', g:'г', h:'х', i:'и', j:'й', k:'к', l:'л',
+            m:'м', n:'н', o:'о', p:'п', q:'к', r:'р', s:'с', t:'т', u:'у', v:'в', w:'в', x:'кс', y:'ы', z:'з'
+        }[ch] || ch));
+}
+
+function translitCyrToLat(str) {
+    const map = {
+        а:'a', б:'b', в:'v', г:'g', д:'d', е:'e', ё:'e', ж:'zh', з:'z', и:'i', й:'y',
+        к:'k', л:'l', м:'m', н:'n', о:'o', п:'p', р:'r', с:'s', т:'t', у:'u', ф:'f',
+        х:'kh', ц:'ts', ч:'ch', ш:'sh', щ:'shch', ъ:'', ы:'y', ь:'', э:'e', ю:'yu', я:'ya'
+    };
+    return String(str || '').toLowerCase().replace(/[а-яё]/g, ch => (map[ch] !== undefined ? map[ch] : ch));
+}
+
+// Дамерау–Левенштейн (OSA): перестановка соседних букв (lgn->lng, anvia->aniva, berukt->berkut) = 1 ошибка
+function boundedDamerauLevenshtein(a, b, maxDist) {
+    const al = a.length, bl = b.length;
+    if (Math.abs(al - bl) > maxDist) return maxDist + 1;
+    if (al === 0) return bl;
+    if (bl === 0) return al;
+
+    let prev2 = new Array(bl + 1);
+    let prev1 = new Array(bl + 1);
+    let curr  = new Array(bl + 1);
+    for (let j = 0; j <= bl; j++) prev1[j] = j;
+
+    for (let i = 1; i <= al; i++) {
+        curr[0] = i;
+        let rowMin = curr[0];
+        const ac = a[i - 1];
+        for (let j = 1; j <= bl; j++) {
+            const bc = b[j - 1];
+            const cost = ac === bc ? 0 : 1;
+            let v = Math.min(prev1[j] + 1, curr[j - 1] + 1, prev1[j - 1] + cost);
+            if (i > 1 && j > 1 && ac === b[j - 2] && a[i - 2] === bc) {
+                const transp = prev2[j - 2] + 1;
+                if (transp < v) v = transp;
+            }
+            curr[j] = v;
+            if (v < rowMin) rowMin = v;
+        }
+        if (rowMin > maxDist) return maxDist + 1;
+        const tmp = prev2; prev2 = prev1; prev1 = curr; curr = tmp;
+    }
+    return prev1[bl];
+}
+
+function uniqueWords(normStr) {
+    if (!normStr) return [];
+    const seen = new Set();
+    const out = [];
+    const arr = normStr.split(' ');
+    for (let i = 0; i < arr.length; i++) {
+        const w = arr[i];
+        if (w && !seen.has(w)) {
+            seen.add(w);
+            out.push(w);
+        }
+    }
+    return out;
+}
+
+function collectFacilityLangFields(src) {
+    const titleParts = [];
+    const metaParts = [];
+    const bodyParts = [];
+    if (!src) return { titleParts, metaParts, bodyParts };
+
+    titleParts.push(src.name || '', src.shortName || '', src.code || '');
+    metaParts.push(src.categoryLabel || '', src.location || '');
+    bodyParts.push(src.description || '');
+
+    if (Array.isArray(src.specs)) {
+        src.specs.forEach(s => {
+            if (!s) return;
+            bodyParts.push(s.label || '', s.value || '');
+        });
+    }
+    if (Array.isArray(src.subTabs)) {
+        src.subTabs.forEach(st => {
+            if (!st) return;
+            titleParts.push(st.tabLabel || '', st.name || '', st.code || '');
+            metaParts.push(st.badge || '', st.location || '');
+            bodyParts.push(st.description || '');
+            if (Array.isArray(st.specs)) {
+                st.specs.forEach(s => {
+                    if (!s) return;
+                    bodyParts.push(s.label || '', s.value || '');
+                });
+            }
+        });
+    }
+    return { titleParts, metaParts, bodyParts };
+}
+
+function getSmartSearchIndex() {
+    if (_smartSearchIndexCache) return _smartSearchIndexCache;
+    if (typeof cacheOriginalFacilityTexts === 'function') {
+        cacheOriginalFacilityTexts();
+    }
+
+    const projTags = {
+        sakhalin2: 'сахалин 2 сах2 s2 sakhalin2 сахалинская энергия sakhalin energy seic спг lng газ нефть',
+        sakhalin1: 'сахалин 1 сах1 s1 sakhalin1 роснефть rosneft рн нефть шельф экспорт sokol сокол',
+        sakhalin3: 'сахалин 3 сах3 s3 sakhalin3 газпром gazprom киринское kirinskoye южно-киринское south kirinskoye бтк btk пдк подводный subsea газ',
+        shv:       'схв shv skv мгп газопровод pipeline газпром gazprom магистральный газ хабаровск khabarovsk владивосток vladivostok'
+    };
+
+    const entries = [];
+    const seenIds = new Set();
+
+    const addFacility = (fac, projectKey) => {
+        if (!fac || !fac.id || seenIds.has(fac.id)) return;
+        seenIds.add(fac.id);
+
+        const ruSrc = fac._ru || fac;
+        const enSrc = (typeof EN_FACILITIES !== 'undefined' && EN_FACILITIES[fac.id]) ? EN_FACILITIES[fac.id] : null;
+        const ruF = collectFacilityLangFields(ruSrc);
+        const enF = collectFacilityLangFields(enSrc);
+
+        const titleParts = ruF.titleParts.concat(enF.titleParts);
+        const metaParts = ruF.metaParts.concat(enF.metaParts, [projTags[projectKey] || '']);
+        const bodyParts = ruF.bodyParts.concat(enF.bodyParts);
+
+        if (fac.category === 'offshore') metaParts.push('шельф платформа вышка море offshore rig platform');
+        if (fac.category === 'onshore') metaParts.push('берег завод комплекс станция узел onshore plant terminal station');
+        if (fac.category === 'maritime' || fac.isMovingShip) metaParts.push('флот судно корабль танкер газовоз ледокол maritime ship vessel tanker carrier');
+        if (fac.isSubseaOnly) metaParts.push('подводный дно subsea пдк');
+        if (fac.id === 'aniva-lighthouse') metaParts.push('маяк анива lighthouse мыс cape');
+        if (fac.id === 'lng-plant') metaParts.push('спг lng тон oet нефть завод пригородное prigorodnoye');
+
+        const titleNorm = normalizeSearchText(titleParts.join(' '));
+        const metaNorm  = normalizeSearchText(metaParts.join(' '));
+        const bodyNorm  = normalizeSearchText(bodyParts.join(' '));
+
+        entries.push({
+            item: fac,
+            projectKey,
+            isNature: false,
+            titleNorm,
+            metaNorm,
+            bodyNorm,
+            titleWords: uniqueWords(titleNorm),
+            metaWords: uniqueWords(metaNorm),
+            bodyWords: uniqueWords(bodyNorm)
+        });
+    };
+
+    if (typeof FACILITIES_DATA !== 'undefined' && Array.isArray(FACILITIES_DATA)) {
+        FACILITIES_DATA.forEach(fac => addFacility(fac, 'sakhalin2'));
+    }
+    if (typeof SAKHALIN1_FACILITIES_DATA !== 'undefined' && Array.isArray(SAKHALIN1_FACILITIES_DATA)) {
+        SAKHALIN1_FACILITIES_DATA.forEach(fac => {
+            const pKey = (typeof getFacilityProjectKey === 'function') ? getFacilityProjectKey(fac.id) : 'sakhalin1';
+            addFacility(fac, pKey);
+        });
+    }
+    if (typeof NATURE_LANDMARKS_DATA !== 'undefined' && Array.isArray(NATURE_LANDMARKS_DATA)) {
+        NATURE_LANDMARKS_DATA.forEach((nl, natureIdx) => {
+            const ruName = nl.name || nl.label || '';
+            const enName = (typeof EN_MAP_NAMES !== 'undefined' && EN_MAP_NAMES[ruName]) ? EN_MAP_NAMES[ruName] : '';
+            const enTags = _NATURE_EN_TAGS[nl.id] || 'nature landmark sakhalin';
+            const titleNorm = normalizeSearchText(ruName + ' ' + enName);
+            const metaNorm  = normalizeSearchText(enTags + ' природа сахалин памятник достопримечательность');
+            const bodyNorm  = normalizeSearchText(nl.toast || '');
+            entries.push({
+                item: nl,
+                projectKey: 'nature',
+                isNature: true,
+                natureIdx,
+                titleNorm,
+                metaNorm,
+                bodyNorm,
+                titleWords: uniqueWords(titleNorm),
+                metaWords: uniqueWords(metaNorm),
+                bodyWords: uniqueWords(bodyNorm)
+            });
+        });
+    }
+
+    _smartSearchIndexCache = entries;
+    return entries;
+}
+
+function fuzzyMatchWordList(tok, words, maxDist, strictLength) {
+    let best = maxDist + 1;
+    const tLen = tok.length;
+    for (let i = 0; i < words.length; i++) {
+        const hw = words[i];
+        if (hw.length < 3) continue;
+        if (strictLength && Math.abs(hw.length - tLen) > 1) continue;
+
+        let d = boundedDamerauLevenshtein(tok, hw, maxDist);
+        if (!strictLength && d > 0 && hw.length > tLen) {
+            const dPref1 = boundedDamerauLevenshtein(tok, hw.slice(0, tLen), maxDist);
+            if (dPref1 < d) d = dPref1;
+            if (d > 0 && hw.length >= tLen + 1) {
+                const dPref2 = boundedDamerauLevenshtein(tok, hw.slice(0, tLen + 1), maxDist);
+                if (dPref2 < d) d = dPref2;
+            }
+        }
+        if (d < best) best = d;
+        if (best === 0) break;
+    }
+    return best;
+}
+
+function scoreSmartCandidate(variantObjs, entry) {
+    let bestScore = 0;
+    let bestMode = 'exact';
+    let bestVariantText = '';
+
+    for (let v = 0; v < variantObjs.length; v++) {
+        const vObj = variantObjs[v];
+        if (!vObj || !vObj.text) continue;
+        const tokens = vObj.text.split(' ').filter(Boolean);
+        if (tokens.length === 0) continue;
+
+        let allMatched = true;
+        let usedTypo = false;
+        let vScore = 0;
+
+        for (let t = 0; t < tokens.length; t++) {
+            const tok = tokens[t];
+            if (entry.titleNorm.startsWith(tok)) {
+                vScore += 110;
+            } else if (entry.titleWords.some(w => w.startsWith(tok))) {
+                vScore += 95;
+            } else if (entry.titleNorm.includes(tok)) {
+                vScore += 78;
+            } else if (entry.metaNorm.includes(tok)) {
+                vScore += 50;
+            } else if (tok.length >= 2 && entry.bodyNorm.includes(tok)) {
+                vScore += 32;
+            } else if (tok.length >= 3) {
+                const maxD = tok.length >= 7 ? 2 : 1;
+                const strict3 = tok.length === 3;
+                const dTitle = fuzzyMatchWordList(tok, entry.titleWords, maxD, strict3);
+                if (dTitle <= maxD) {
+                    vScore += (dTitle === 1 ? 46 : 30);
+                    usedTypo = true;
+                    continue;
+                }
+                const dMeta = fuzzyMatchWordList(tok, entry.metaWords, maxD, strict3);
+                if (dMeta <= maxD) {
+                    vScore += (dMeta === 1 ? 28 : 18);
+                    usedTypo = true;
+                    continue;
+                }
+                if (!strict3) {
+                    const dBody = fuzzyMatchWordList(tok, entry.bodyWords, maxD, false);
+                    if (dBody <= maxD) {
+                        vScore += (dBody === 1 ? 18 : 11);
+                        usedTypo = true;
+                        continue;
+                    }
+                }
+                allMatched = false;
+                break;
+            } else {
+                allMatched = false;
+                break;
+            }
+        }
+
+        if (allMatched) {
+            const variantWeight = (vObj.kind === 'exact') ? 1.0 : (vObj.kind === 'layout' ? 0.92 : 0.86);
+            const total = vScore * variantWeight;
+            if (total > bestScore) {
+                bestScore = total;
+                bestMode = (vObj.kind !== 'exact') ? vObj.kind : (usedTypo ? 'typo' : 'exact');
+                bestVariantText = vObj.text;
+            }
+        }
+    }
+
+    return { score: bestScore, mode: bestMode, variantText: bestVariantText };
+}
+
+function getSmartSearchResults(rawQuery) {
+    const trimmed = String(rawQuery || '').trim();
+    if (!trimmed) return [];
+
+    const qNorm = normalizeSearchText(trimmed);
+    const qSwapped = normalizeSearchText(swapKeyboardLayout(trimmed));
+    const qLatToCyr = normalizeSearchText(translitLatToCyr(trimmed));
+    const qCyrToLat = normalizeSearchText(translitCyrToLat(trimmed));
+
+    const seenVariants = new Set();
+    const variantObjs = [];
+    const pushVariant = (text, kind) => {
+        if (!text || seenVariants.has(text)) return;
+        seenVariants.add(text);
+        variantObjs.push({ text, kind });
+    };
+    pushVariant(qNorm, 'exact');
+    pushVariant(qSwapped, 'layout');
+    pushVariant(qLatToCyr, 'translit');
+    pushVariant(qCyrToLat, 'translit');
+
+    const variantTexts = variantObjs.map(v => v.text);
+    const indexEntries = getSmartSearchIndex();
+    const results = [];
+
+    for (let i = 0; i < indexEntries.length; i++) {
+        const entry = indexEntries[i];
+        const res = scoreSmartCandidate(variantObjs, entry);
+        if (res.score > 0) {
+            let score = res.score;
+            if (!entry.isNature && entry.projectKey === activeProject) score += 12;
+            results.push({
+                item: entry.item,
+                projectKey: entry.projectKey,
+                isNature: entry.isNature,
+                natureIdx: entry.natureIdx,
+                score,
+                matchMode: res.mode,
+                matchedQuery: res.variantText,
+                variants: variantTexts
+            });
+        }
+    }
+
+    results.sort((a, b) => b.score - a.score);
+    return results;
+}
+
+function highlightSmartMatch(text, variants) {
+    const raw = String(text || '');
+    if (!variants || variants.length === 0) return escapeAttr(raw);
+    const lower = raw.toLowerCase().replace(/ё/g, 'е');
+
+    // 1) Сначала ищем точное совпадение подстроки
+    let bestStart = -1, bestLen = 0;
+    for (let v = 0; v < variants.length; v++) {
+        const toks = variants[v].split(' ').filter(t => t.length >= 2);
+        for (let t = 0; t < toks.length; t++) {
+            const idx = lower.indexOf(toks[t]);
+            if (idx >= 0 && toks[t].length > bestLen) {
+                bestStart = idx;
+                bestLen = toks[t].length;
+            }
+        }
+    }
+
+    // 2) Если точного нет (сработала опечатка) — подсвечиваем ближайшее слово по Дамерау–Левенштейну
+    if (bestStart < 0) {
+        const wordRe = /[a-zа-яё0-9]+/gi;
+        const rawWords = [];
+        let m;
+        while ((m = wordRe.exec(raw)) !== null) {
+            rawWords.push({
+                norm: m[0].toLowerCase().replace(/ё/g, 'е'),
+                start: m.index,
+                len: m[0].length
+            });
+        }
+        let bestDist = 99;
+        for (let v = 0; v < variants.length; v++) {
+            const toks = variants[v].split(' ').filter(t => t.length >= 3);
+            for (let t = 0; t < toks.length; t++) {
+                const tok = toks[t];
+                const maxD = tok.length >= 7 ? 2 : 1;
+                for (let w = 0; w < rawWords.length; w++) {
+                    const rw = rawWords[w];
+                    if (rw.norm.length < 3) continue;
+                    const probe = rw.norm.length > tok.length + 1 ? rw.norm.slice(0, tok.length) : rw.norm;
+                    const d = Math.min(
+                        boundedDamerauLevenshtein(tok, rw.norm, maxD),
+                        boundedDamerauLevenshtein(tok, probe, maxD)
+                    );
+                    if (d <= maxD && d < bestDist) {
+                        bestDist = d;
+                        bestStart = rw.start;
+                        bestLen = Math.min(rw.len, Math.max(tok.length, rw.norm === probe ? rw.len : tok.length));
                     }
                 }
             }
         }
     }
+
+    if (bestStart < 0 || bestLen === 0) return escapeAttr(raw);
+    return escapeAttr(raw.slice(0, bestStart))
+        + '<mark class="search-hl">' + escapeAttr(raw.slice(bestStart, bestStart + bestLen)) + '</mark>'
+        + escapeAttr(raw.slice(bestStart + bestLen));
+}
+
+function clearSearchMarkerHighlight() {
+    if (_smartSearchPreviewEl) {
+        _smartSearchPreviewEl.classList.remove('search-preview-highlight');
+        _smartSearchPreviewEl = null;
+    }
+}
+
+function highlightSearchMarker(entry) {
+    clearSearchMarkerHighlight();
+    if (!entry || !entry.item) return;
+
+    let markerEl = null;
+    if (entry.isNature) {
+        if (typeof natureDomList !== 'undefined' && typeof entry.natureIdx === 'number') {
+            markerEl = natureDomList[entry.natureIdx] || null;
+        }
+    } else if (entry.projectKey === activeProject) {
+        const facId = entry.item.id;
+        const map = (entry.projectKey === 'sakhalin2')
+            ? (typeof markerDomMap !== 'undefined' ? markerDomMap : null)
+            : (typeof s1MarkerDomMap !== 'undefined' ? s1MarkerDomMap : null);
+        const rec = map ? map.get(facId) : null;
+        if (rec && rec.el && rec.el.style.display !== 'none') {
+            markerEl = rec.el;
+        }
+    }
+
+    if (markerEl) {
+        markerEl.classList.add('search-preview-highlight');
+        _smartSearchPreviewEl = markerEl;
+    }
+}
+
+function applyQuickSearchChip(term) {
+    const input = document.getElementById('facility-search');
+    if (!input) return;
+    currentSearchQuery = term;
+    input.value = term;
+    smartSearchSelectedIdx = 0;
+    renderSidebarList();
+    input.focus();
+    try { input.setSelectionRange(term.length, term.length); } catch (e) {}
+}
+
+function renderSearchQuickChips() {
+    const input = document.getElementById('facility-search');
+    if (!input || !input.parentElement) return;
+    const host = input.parentElement.parentElement;
+    if (!host) return;
+
+    let bar = document.getElementById('search-quick-chips');
+    if (!bar) {
+        bar = document.createElement('div');
+        bar.id = 'search-quick-chips';
+        bar.className = 'search-quick-chips';
+        input.parentElement.insertAdjacentElement('afterend', bar);
+    }
+
+    const shouldShow = smartSearchInputFocused && currentSearchQuery.trim().length === 0;
+    bar.classList.toggle('is-visible', shouldShow);
+    if (!shouldShow) return;
+
+    const en = (typeof isEn === 'function' && isEn());
+    const chips = en ? _SEARCH_QUICK_CHIPS.en : _SEARCH_QUICK_CHIPS.ru;
+    const langKey = en ? 'en' : 'ru';
+    if (bar.dataset.lang === langKey && bar.childElementCount > 0) return;
+
+    bar.dataset.lang = langKey;
+    bar.innerHTML = '';
+    chips.forEach(label => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'search-quick-chip';
+        btn.textContent = label;
+        btn.addEventListener('mousedown', e => {
+            e.preventDefault();
+            applyQuickSearchChip(label);
+        });
+        bar.appendChild(btn);
+    });
+}
+
+function activateSmartSearchResult(entry) {
+    if (!entry || !entry.item) return;
+    clearSearchMarkerHighlight();
+    const input = document.getElementById('facility-search');
+    if (input) input.blur();
+
+    if (entry.isNature) {
+        if (typeof flyToNatureLandmark === 'function') {
+            flyToNatureLandmark(entry.item.id);
+        }
+        if (entry.item.id === 'three-brothers' && typeof openThreeBrothersCard === 'function') {
+            openThreeBrothersCard();
+        }
+        if (isMobileViewport()) closeMobileSidebar();
+        return;
+    }
+    const targetProj = entry.projectKey || activeProject;
+    const facId = entry.item.id;
+    if (targetProj !== activeProject && typeof switchProjectTab === 'function') {
+        switchProjectTab(targetProj);
+    }
+    selectFacility(facId, true);
+    if (isMobileViewport()) closeMobileSidebar();
+}
+
+function openSmartSearchBar() {
+    if (typeof isMobileViewport === 'function' && isMobileViewport()) {
+        if (typeof openMobileSidebar === 'function') openMobileSidebar();
+    } else if (document.body.classList.contains('sidebar-collapsed')) {
+        document.body.classList.remove('sidebar-collapsed');
+        const trigger = document.getElementById('btn-brand-title-card');
+        if (trigger) trigger.setAttribute('aria-expanded', 'true');
+    }
+    const input = document.getElementById('facility-search');
+    if (input) {
+        setTimeout(() => {
+            input.focus();
+            input.select();
+        }, 40);
+    }
+}
+
+function syncSearchInputChrome() {
+    const hasQuery = currentSearchQuery.trim().length > 0;
+    const clearBtn = document.getElementById('btn-clear-search');
+    const kbdHint = document.getElementById('search-kbd-hint');
+    if (clearBtn) clearBtn.classList.toggle('hidden', !hasQuery);
+    if (kbdHint) kbdHint.classList.toggle('md:inline-flex', !hasQuery);
+    renderSearchQuickChips();
 }
 
 function getFilteredFacilities() {
@@ -1267,49 +2044,171 @@ function getFilteredFacilities() {
 function renderSidebarList() {
     const listEl = document.getElementById('facilities-list');
     const countBadge = document.getElementById('facilities-count-badge');
+    const headerCountBadge = document.getElementById('header-facilities-count');
+    if (!listEl) return;
     listEl.innerHTML = '';
+    clearSearchMarkerHighlight();
+    syncSearchInputChrome();
 
+    const en = (typeof isEn === 'function' && isEn());
+    const qTrim = currentSearchQuery.trim();
+
+    // Режим УМНОГО ГЛОБАЛЬНОГО ПОИСКА (когда пользователь что-то ввёл)
+    if (qTrim.length > 0) {
+        const results = getSmartSearchResults(qTrim);
+        smartSearchLastResults = results;
+        if (smartSearchSelectedIdx >= results.length) smartSearchSelectedIdx = 0;
+
+        if (countBadge) countBadge.textContent = results.length;
+        if (headerCountBadge) headerCountBadge.textContent = getActiveFacilitiesList().length;
+
+        if (results.length === 0) {
+            const emptyBox = document.createElement('div');
+            emptyBox.className = 'text-center text-xs text-slate-400 py-6 px-3 space-y-2.5';
+            emptyBox.innerHTML = `
+                <div class="font-semibold text-slate-300">${en ? 'Nothing found' : 'Ничего не найдено'}</div>
+                <div class="text-[11px] text-slate-500">${en ? 'Try one of these:' : 'Попробуйте выбрать:'}</div>
+            `;
+            const suggestWrap = document.createElement('div');
+            suggestWrap.className = 'flex flex-wrap justify-center gap-1.5 pt-0.5';
+            const chips = en ? _SEARCH_QUICK_CHIPS.en : _SEARCH_QUICK_CHIPS.ru;
+            chips.slice(0, 4).forEach(label => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'search-quick-chip';
+                btn.textContent = label;
+                btn.addEventListener('click', () => applyQuickSearchChip(label));
+                suggestWrap.appendChild(btn);
+            });
+            emptyBox.appendChild(suggestWrap);
+            listEl.appendChild(emptyBox);
+            return;
+        }
+
+        // Мини-бейдж, если сработало исправление раскладки, опечатки или транслит
+        const topMatch = results[0];
+        if (topMatch && topMatch.matchMode && topMatch.matchMode !== 'exact') {
+            const badge = document.createElement('div');
+            badge.className = 'search-mode-badge';
+            let badgeText = '';
+            if (topMatch.matchMode === 'layout') {
+                badgeText = en
+                    ? `Keyboard layout fixed: “${topMatch.matchedQuery}”`
+                    : `Исправлена раскладка: «${topMatch.matchedQuery}»`;
+            } else if (topMatch.matchMode === 'typo') {
+                badgeText = en
+                    ? 'Typo corrected automatically'
+                    : 'Найдено с исправлением опечатки';
+            } else if (topMatch.matchMode === 'translit') {
+                badgeText = en
+                    ? `Transliterated: “${topMatch.matchedQuery}”`
+                    : `Транслитерация: «${topMatch.matchedQuery}»`;
+            }
+            if (badgeText) {
+                badge.innerHTML = `<span class="search-mode-dot"></span><span class="truncate">${escapeAttr(badgeText)}</span>`;
+                listEl.appendChild(badge);
+            }
+        }
+
+        const projBadgeMeta = {
+            sakhalin2: { ru: 'Сахалин-2', en: 'Sakhalin-2', cls: 'bg-emerald-500/15 text-emerald-300 border-emerald-400/30' },
+            sakhalin1: { ru: 'Сахалин-1', en: 'Sakhalin-1', cls: 'bg-orange-500/15 text-orange-300 border-orange-400/30' },
+            sakhalin3: { ru: 'Сахалин-3', en: 'Sakhalin-3', cls: 'bg-sky-500/15 text-sky-300 border-sky-400/30' },
+            shv:       { ru: 'СХВ',       en: 'SHV',        cls: 'bg-rose-500/15 text-rose-300 border-rose-400/30' },
+            nature:    { ru: 'Природа',   en: 'Nature',     cls: 'bg-teal-500/15 text-teal-300 border-teal-400/30' }
+        };
+
+        results.forEach((entry, idx) => {
+            const item = document.createElement('div');
+            const isKbdFocus = idx === smartSearchSelectedIdx;
+            const isActive = !entry.isNature && entry.item.id === activeFacilityId;
+            item.className = `facility-row px-3 py-2.5 rounded-xl cursor-pointer flex items-center justify-between gap-2 ${isActive ? 'is-active' : ''} ${isKbdFocus ? 'search-kbd-focus' : ''}`;
+            item.dataset.searchIdx = String(idx);
+
+            const pMeta = projBadgeMeta[entry.projectKey] || projBadgeMeta.sakhalin2;
+            const showProjTag = entry.isNature || entry.projectKey !== activeProject;
+            const projTagHtml = showProjTag
+                ? `<span class="text-[9px] font-bold px-1.5 py-0.5 rounded-md border shrink-0 ${pMeta.cls}">${en ? pMeta.en : pMeta.ru}</span>`
+                : '';
+
+            if (entry.isNature) {
+                const nl = entry.item;
+                const rawName = nl.name || nl.label || '';
+                const nlLabel = (en && typeof EN_MAP_NAMES !== 'undefined' && EN_MAP_NAMES[rawName]) ? EN_MAP_NAMES[rawName] : rawName;
+                item.innerHTML = `
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <span class="w-2 h-2 rounded-full shrink-0 bg-emerald-400"></span>
+                        <div class="min-w-0">
+                            <div class="text-[10px] font-medium text-emerald-300/80 truncate">${en ? 'Natural landmark' : 'Памятник природы'}</div>
+                            <div class="text-xs font-semibold text-white truncate mt-0.5">${highlightSmartMatch(nlLabel, entry.variants)}</div>
+                        </div>
+                    </div>
+                    ${projTagHtml}
+                `;
+            } else {
+                const fac = entry.item;
+                const dotHtml = fac.isInactiveCross
+                    ? `<span class="w-4 h-4 rounded bg-red-600 text-white text-[10px] font-black flex items-center justify-center shrink-0">✕</span>`
+                    : `<span class="w-2 h-2 rounded-full shrink-0" style="background-color: ${fac.markerColor};"></span>`;
+                item.innerHTML = `
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        ${dotHtml}
+                        <div class="min-w-0">
+                            <div class="text-[10px] font-medium ${fac.isInactiveCross ? 'text-rose-400' : 'text-slate-400'} truncate">${escapeAttr(fac.categoryLabel)}</div>
+                            <div class="text-xs font-semibold text-white truncate mt-0.5">${highlightSmartMatch(fac.shortName, entry.variants)}</div>
+                        </div>
+                    </div>
+                    ${projTagHtml}
+                `;
+            }
+
+            item.addEventListener('mouseenter', () => highlightSearchMarker(entry));
+            item.addEventListener('mouseleave', () => clearSearchMarkerHighlight());
+            item.addEventListener('click', () => activateSmartSearchResult(entry));
+            listEl.appendChild(item);
+        });
+
+        // Подсвечиваем маркер текущего выбранного элемента только пока фокус в строке поиска
+        if (smartSearchInputFocused && results[smartSearchSelectedIdx]) {
+            highlightSearchMarker(results[smartSearchSelectedIdx]);
+        }
+        return;
+    }
+
+    // Обычный режим списка текущего проекта
+    smartSearchLastResults = [];
+    smartSearchSelectedIdx = 0;
     const filtered = getFilteredFacilities();
     if (countBadge) countBadge.textContent = filtered.length;
+    if (headerCountBadge) headerCountBadge.textContent = filtered.length;
 
     if (filtered.length === 0) {
-        listEl.innerHTML = `<div class="text-center text-xs text-slate-400 py-8">Ничего не найдено</div>`;
+        listEl.innerHTML = `<div class="text-center text-xs text-slate-400 py-8">${en ? 'Nothing found' : 'Ничего не найдено'}</div>`;
         return;
     }
 
     filtered.forEach(fac => {
         const isActive = fac.id === activeFacilityId;
         const item = document.createElement('div');
-        item.className = `p-3 rounded-xl border transition cursor-pointer flex items-center justify-between gap-2.5 ${
-            isActive
-                ? 'shadow-md'
-                : 'bg-slate-900/65 border-slate-800/90 hover:border-slate-600 hover:bg-slate-800/80'
-        }`;
-        if (isActive) {
-            item.style.backgroundColor = 'var(--proj-accent-soft)';
-            item.style.borderColor = 'var(--proj-accent-border)';
-        }
+        item.className = `facility-row px-3 py-2.5 rounded-xl cursor-pointer flex items-center justify-between gap-2.5 ${isActive ? 'is-active' : ''}`;
 
         const dotHtml = fac.isInactiveCross
             ? `<span class="w-4 h-4 rounded bg-red-600 text-white text-[10px] font-black flex items-center justify-center shrink-0">✕</span>`
-            : `<span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${fac.markerColor};"></span>`;
+            : `<span class="w-2 h-2 rounded-full shrink-0" style="background-color: ${fac.markerColor};"></span>`;
 
         item.innerHTML = `
             <div class="flex items-center gap-2.5 min-w-0">
                 ${dotHtml}
                 <div class="min-w-0">
-                    <div class="flex items-center gap-1.5 min-w-0">
-                        <span class="text-[11px] font-extrabold whitespace-nowrap shrink-0 ${fac.isInactiveCross ? 'text-rose-400' : 'text-amber-400'}">${escapeAttr(fac.code)}</span>
-                        <span class="text-[10px] text-slate-400 truncate">• ${escapeAttr(fac.categoryLabel)}</span>
-                    </div>
-                    <div class="text-xs font-semibold text-white truncate">${escapeAttr(fac.shortName)}</div>
+                    <div class="text-[10px] font-medium ${fac.isInactiveCross ? 'text-rose-400' : 'text-slate-400'} truncate">${escapeAttr(fac.categoryLabel)}</div>
+                    <div class="text-xs font-semibold text-white truncate mt-0.5">${escapeAttr(fac.shortName)}</div>
                 </div>
             </div>
             <a href="${escapeAttr(fac.url)}" target="_blank" rel="noopener noreferrer"
-               class="sidebar-direct-link p-2 rounded-lg bg-slate-800 hover:bg-amber-500 text-slate-300 hover:text-slate-950 transition shrink-0"
-               title="Открыть сайт: ${escapeAttr(fac.shortName)}">
+               class="sidebar-direct-link w-7 h-7 rounded-lg bg-white/[0.05] hover:bg-white/[0.15] text-slate-400 hover:text-white flex items-center justify-center transition shrink-0"
+               title="${en ? 'Open website' : 'Открыть сайт'}: ${escapeAttr(fac.shortName)}">
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/>
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/>
                 </svg>
             </a>
         `;

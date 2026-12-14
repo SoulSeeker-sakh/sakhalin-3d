@@ -31,10 +31,12 @@ function initScene() {
     _tmpHeliPos = new THREE.Vector3();
     _tmpHeliTan = new THREE.Vector3();
     _tmpHeliLook = new THREE.Vector3();
+    _tmpPipeTan = new THREE.Vector3();
+    _tmpPipeLook = new THREE.Vector3();
 
-    _dayBgColor = new THREE.Color(0x031326);
+    _dayBgColor = new THREE.Color(0x05182e);
     _nightBgColor = new THREE.Color(0x020714);
-    _daySunColor = new THREE.Color(0xfffbeb);
+    _daySunColor = new THREE.Color(0xfff5e4);
     _nightMoonColor = new THREE.Color(0x93c5fd);
     _summerTaigaTint = new THREE.Color(0xffffff);
     _winterTaigaTint = new THREE.Color(0xdbeeff);
@@ -49,25 +51,30 @@ function initScene() {
     const container = document.getElementById('canvas-container');
     scene = new THREE.Scene();
     scene.background = _dayBgColor.clone();
-    scene.fog = new THREE.FogExp2(0x031326, 0.00095);
+    scene.fog = new THREE.FogExp2(0x05182e, 0.00088);
 
-    camera = new THREE.PerspectiveCamera(42, viewportWidth / viewportHeight, 0.5, 2400);
+    camera = new THREE.PerspectiveCamera(42, viewportWidth / viewportHeight, 1.8, 2400);
     camera.position.copy(DEFAULT_CAMERA_POS);
 
+    let _savedStartGfx = 'auto';
+    try { _savedStartGfx = localStorage.getItem('sakhalin_gfx_quality') || 'auto'; } catch (_) {}
+    const _startEco = (_savedStartGfx === 'low');
+
     renderer = new THREE.WebGLRenderer({
-        antialias: true,
+        antialias: !_startEco,
         powerPreference: 'high-performance'
     });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobileViewport() ? 1.35 : 2));
     renderer.setSize(viewportWidth, viewportHeight);
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.enabled = !_startEco;
+    renderer.shadowMap.type = _startEco ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.08;
+    renderer.toneMappingExposure = 1.06;
     container.appendChild(renderer.domElement);
 
     controls = new THREE.OrbitControls(camera, renderer.domElement);
     controls.target.copy(DEFAULT_CAMERA_TARGET);
+    controls.screenSpacePanning = false;
     controls.enableDamping = true;
     controls.dampingFactor = 0.065;
     controls.maxPolarAngle = Math.PI * 0.46;
@@ -77,22 +84,45 @@ function initScene() {
         ONE: THREE.TOUCH.ROTATE,
         TWO: THREE.TOUCH.DOLLY_PAN
     };
+    window._userCameraInteracting = false;
+    const _userDragStartTarget = new THREE.Vector3();
     controls.addEventListener('start', () => {
+        window._userCameraInteracting = true;
+        _userDragStartTarget.copy(controls.target);
         cameraTransition.active = false;
+        cameraTransition.followShipId = null;
+        cameraTransition.followOffset = null;
         if (tourState.active) {
             stopAutoTour(true);
         }
     });
+    controls.addEventListener('change', () => {
+        // Отцепляем слежение за кораблём ТОЛЬКО когда пользователь реально сдвинул карту (pan) в сторону,
+        // но НЕ при обычном вращении вокруг корабля или зуме колёсиком!
+        if (window._userCameraInteracting && activeFacilityId && window._shipFollowDetachedId !== activeFacilityId) {
+            const movedDist = Math.hypot(
+                controls.target.x - _userDragStartTarget.x,
+                controls.target.z - _userDragStartTarget.z
+            );
+            if (movedDist > 1.2) {
+                window._shipFollowDetachedId = activeFacilityId;
+            }
+        }
+    });
+    controls.addEventListener('end', () => {
+        window._userCameraInteracting = false;
+    });
     controls.update();
 
-    hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0x0f172a, 0.86);
+    hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x334e68, 0.94);
     scene.add(hemiLight);
 
-    dirLight = new THREE.DirectionalLight(0xfffbeb, 1.32);
-    dirLight.position.set(75, 120, 60);
+    dirLight = new THREE.DirectionalLight(0xfff3dc, 1.32);
+    dirLight.position.set(85, 108, 66);
     dirLight.castShadow = true;
-    dirLight.shadow.mapSize.width = 1024;
-    dirLight.shadow.mapSize.height = 1024;
+    const shadowRes = (isMobileViewport() || _startEco) ? 1024 : 2048;
+    dirLight.shadow.mapSize.width = shadowRes;
+    dirLight.shadow.mapSize.height = shadowRes;
     dirLight.shadow.camera.near = 10;
     dirLight.shadow.camera.far = 340;
     const d = 145;
@@ -100,12 +130,19 @@ function initScene() {
     dirLight.shadow.camera.right = d;
     dirLight.shadow.camera.top = d;
     dirLight.shadow.camera.bottom = -d;
-    dirLight.shadow.bias = -0.0005;
+    dirLight.shadow.bias = -0.0002;
+    dirLight.shadow.normalBias = 0.045;
+    dirLight.shadow.radius = 2.4;
     scene.add(dirLight);
 
-    fillLight = new THREE.DirectionalLight(0x38bdf8, 0.35);
-    fillLight.position.set(-70, 50, -60);
+    fillLight = new THREE.DirectionalLight(0x93c5fd, 0.44);
+    fillLight.position.set(-80, 58, -68);
     scene.add(fillLight);
+
+    const rimLight = new THREE.DirectionalLight(0xe0f2fe, 0.22);
+    rimLight.position.set(45, 36, -95);
+    scene.add(rimLight);
+    window._rimLight = rimLight;
 
     buildRealisticOcean();
     if (waterMesh) waterMesh.scale.set(3.2, 3.2, 1.0);
@@ -200,6 +237,8 @@ function initScene() {
 
     bindClick('btn-mobile-objects', openMobileSidebar);
     bindClick('btn-mobile-tour', toggleAutoTour);
+    bindClick('btn-mobile-project-info', () => openProjectInfoModal());
+    bindClick('btn-mobile-dock-settings', () => openSettingsModal(false));
     bindClick('btn-mobile-flow', toggleFlowState);
     bindClick('btn-mobile-top', flyToTopView);
     bindClick('btn-mobile-reset', resetCameraView);
@@ -227,8 +266,8 @@ function initScene() {
         rateSlider.addEventListener('input', e => updateProductionTelemetry(e.target.value));
     }
 
-    bindClick('btn-tour-prev', () => goToTourStep(tourState.index - 1));
-    bindClick('btn-tour-next', () => goToTourStep(tourState.index + 1));
+    bindClick('btn-tour-prev', () => stepAutoTour(-1));
+    bindClick('btn-tour-next', () => stepAutoTour(1));
     bindClick('btn-tour-stop', () => stopAutoTour(true));
 
     bindClick('btn-close-card', closeDetailCard);
@@ -238,17 +277,82 @@ function initScene() {
     bindClick('mobile-backdrop', closeMobileSidebar);
 
     bindClick('btn-toggle-sidebar-size', () => {
-        setMobileSidebarFullscreen(!isMobileSidebarFullscreen);
+        if (typeof toggleMobileSidebarSize === 'function') toggleMobileSidebarSize();
+        else setMobileSidebarFullscreen(!isMobileSidebarFullscreen);
+    });
+    bindClick('sidebar-legend-header', () => {
+        if (typeof isMobileViewport === 'function' && !isMobileViewport()) return;
+        if (typeof toggleMobileLegend === 'function') toggleMobileLegend();
     });
     bindClick('btn-toggle-detail-size', () => {
         cycleMobileDetailSize();
     });
 
     const facSearchEl = document.getElementById('facility-search');
+    const clearSearchBtn = document.getElementById('btn-clear-search');
     if (facSearchEl) {
+        facSearchEl.addEventListener('focus', () => {
+            if (typeof smartSearchInputFocused !== 'undefined') smartSearchInputFocused = true;
+            if (typeof renderSearchQuickChips === 'function') renderSearchQuickChips();
+        });
+        facSearchEl.addEventListener('blur', () => {
+            if (typeof smartSearchInputFocused !== 'undefined') smartSearchInputFocused = false;
+            if (typeof renderSearchQuickChips === 'function') renderSearchQuickChips();
+            if (typeof clearSearchMarkerHighlight === 'function') clearSearchMarkerHighlight();
+        });
         facSearchEl.addEventListener('input', e => {
             currentSearchQuery = e.target.value || '';
+            if (typeof smartSearchSelectedIdx !== 'undefined') smartSearchSelectedIdx = 0;
             renderSidebarList();
+        });
+        facSearchEl.addEventListener('keydown', e => {
+            if (e.key === 'Escape') {
+                e.preventDefault();
+                if (typeof clearSearchMarkerHighlight === 'function') clearSearchMarkerHighlight();
+                if (currentSearchQuery.trim()) {
+                    currentSearchQuery = '';
+                    facSearchEl.value = '';
+                    if (typeof smartSearchSelectedIdx !== 'undefined') smartSearchSelectedIdx = 0;
+                    renderSidebarList();
+                } else {
+                    facSearchEl.blur();
+                }
+                return;
+            }
+            if (typeof smartSearchLastResults === 'undefined' || !smartSearchLastResults.length) return;
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                e.preventDefault();
+                const len = smartSearchLastResults.length;
+                smartSearchSelectedIdx = (e.key === 'ArrowDown')
+                    ? (smartSearchSelectedIdx + 1) % len
+                    : (smartSearchSelectedIdx - 1 + len) % len;
+                const rows = document.querySelectorAll('#facilities-list .facility-row');
+                rows.forEach((r, idx) => {
+                    const active = idx === smartSearchSelectedIdx;
+                    r.classList.toggle('search-kbd-focus', active);
+                    if (active) r.scrollIntoView({ block: 'nearest' });
+                });
+                const focusedEntry = smartSearchLastResults[smartSearchSelectedIdx];
+                if (focusedEntry && typeof highlightSearchMarker === 'function') {
+                    highlightSearchMarker(focusedEntry);
+                }
+            } else if (e.key === 'Enter') {
+                e.preventDefault();
+                const chosen = smartSearchLastResults[smartSearchSelectedIdx] || smartSearchLastResults[0];
+                if (chosen && typeof activateSmartSearchResult === 'function') {
+                    activateSmartSearchResult(chosen);
+                }
+            }
+        });
+    }
+    if (clearSearchBtn && facSearchEl) {
+        clearSearchBtn.addEventListener('click', () => {
+            currentSearchQuery = '';
+            facSearchEl.value = '';
+            if (typeof smartSearchSelectedIdx !== 'undefined') smartSearchSelectedIdx = 0;
+            if (typeof clearSearchMarkerHighlight === 'function') clearSearchMarkerHighlight();
+            renderSidebarList();
+            facSearchEl.focus();
         });
     }
 
@@ -266,7 +370,18 @@ function initScene() {
         });
     });
 
-    bindClick('btn-brand-title-card', () => openProjectInfoModal(false));
+    bindClick('btn-brand-title-card', () => {
+        if (typeof toggleDesktopSidebar === 'function') toggleDesktopSidebar();
+    });
+    const brandTrigger = document.getElementById('btn-brand-title-card');
+    if (brandTrigger) {
+        brandTrigger.addEventListener('keydown', e => {
+            if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                if (typeof toggleDesktopSidebar === 'function') toggleDesktopSidebar();
+            }
+        });
+    }
     bindClick('btn-project-info', () => openProjectInfoModal(false));
     bindClick('btn-close-proj-info', closeProjectInfoModal);
     bindClick('btn-take-screenshot', captureMapScreenshot);
@@ -279,6 +394,8 @@ function initScene() {
     bindClick('set-weather-0', () => setWeatherMode(0, false));
     bindClick('set-weather-1', () => setWeatherMode(1, false));
     bindClick('set-weather-2', () => setWeatherMode(2, false));
+    bindClick('set-lang-ru', () => { if (typeof isEn === 'function' && isEn() && typeof toggleLanguage === 'function') toggleLanguage(); });
+    bindClick('set-lang-en', () => { if (typeof isEn === 'function' && !isEn() && typeof toggleLanguage === 'function') toggleLanguage(); });
     bindClick('set-toggle-labels', toggleLabelsState);
     bindClick('set-toggle-sound', () => {
         if (typeof toggleSoundMode === 'function') {
@@ -289,6 +406,12 @@ function initScene() {
     bindClick('set-toggle-subsea', () => {
         if (typeof toggleSubseaMode === 'function') toggleSubseaMode();
         syncSettingsModalUI();
+    });
+    bindClick('set-toggle-compass', () => {
+        if (typeof toggleCompassMode === 'function') toggleCompassMode();
+    });
+    bindClick('set-toggle-scale', () => {
+        if (typeof toggleScaleBarMode === 'function') toggleScaleBarMode();
     });
     bindClick('set-toggle-bg-projects', () => {
         if (typeof toggleBackgroundProjects === 'function') toggleBackgroundProjects();
@@ -370,7 +493,8 @@ function initScene() {
             fac.url = normalizedUrl;
             saveCustomUrl(fac.id, normalizedUrl);
             selectFacility(fac.id, false);
-            showToast('Ссылка для «' + fac.code + '» обновлена');
+            const en = (typeof isEn === 'function' && isEn());
+            showToast(en ? ('Link for "' + fac.code + '" updated') : ('Ссылка для «' + fac.code + '» обновлена'));
         }
     });
 
@@ -387,8 +511,25 @@ function initScene() {
     });
 }
 
+let _optFrameIdx = 0;
+let _ecoLastRenderMs = 0;
+let _autoFpsFrames = 0;
+let _autoFpsAccum = 0;
+let _autoFpsChecked = false;
+let _swHintScheduled = false;
+
+window.requestShadowRefresh = function () {
+    if (typeof renderer !== 'undefined' && renderer && renderer.shadowMap && renderer.shadowMap.enabled) {
+        renderer.shadowMap.needsUpdate = true;
+    }
+};
+
 function animate() {
     requestAnimationFrame(animate);
+    if (document.hidden) {
+        if (clock) clock.getDelta();
+        return;
+    }
     if (isGlobeIntroActive) {
         const pausedDt = clock ? Math.min(clock.getDelta(), 0.05) : 0.016;
         const pausedElapsed = clock ? clock.getElapsedTime() : (performance.now() * 0.001);
@@ -400,58 +541,104 @@ function animate() {
 
     const dt = Math.min(clock.getDelta(), 0.05);
     const elapsed = clock.getElapsedTime();
+    const isProjInfoOpen = document.body.classList.contains('proj-info-open');
+    if (typeof controls !== 'undefined' && controls) {
+        controls.enabled = !isProjInfoOpen;
+    }
+    // Пока открыта полноэкранная Сводка о проекте — ставим 3D-рендер на паузу (экономия GPU/CPU на ПК и ноутбуках)
+    if (isProjInfoOpen) {
+        if (typeof updateSoundDesignV25 === 'function') {
+            updateSoundDesignV25(dt, elapsed);
+        }
+        return;
+    }
 
-    if (waterUniforms) {
+    _optFrameIdx = (_optFrameIdx + 1) | 0;
+    const isEcoMode = (typeof graphicsQualityMode !== 'undefined' && graphicsQualityMode === 'low');
+    const isAutoMode = (typeof graphicsQualityMode === 'undefined' || graphicsQualityMode === 'auto');
+    const isSoftEco = Boolean(window._autoSoftEco);
+
+    // В режиме «Эконом» ограничиваем рендер ровными 30 FPS (вдвое меньше нагрузка на CPU/GPU на слабых ПК)
+    if (isEcoMode && !(typeof cameraTransition !== 'undefined' && cameraTransition && cameraTransition.active)) {
+        const nowMs = performance.now();
+        if (nowMs - _ecoLastRenderMs < 32) {
+            return;
+        }
+        _ecoLastRenderMs = nowMs;
+    }
+
+    if (!_swHintScheduled && window._isSoftwareWebGL && typeof showSoftwareWebGLHintIfNeeded === 'function') {
+        _swHintScheduled = true;
+        setTimeout(showSoftwareWebGLHintIfNeeded, 1800);
+    }
+
+    // Тихий разовый замер реального FPS в режиме «Авто»: если ПК слабый (<28 FPS), мягко снижаем нагрузку
+    if (isAutoMode && !isSoftEco && !_autoFpsChecked && dt > 0.001) {
+        _autoFpsFrames++;
+        _autoFpsAccum += dt;
+        if (_autoFpsFrames >= 90) {
+            _autoFpsChecked = true;
+            const avgFps = _autoFpsFrames / Math.max(0.001, _autoFpsAccum);
+            if (avgFps < 28 && typeof activateAutoSoftEco === 'function') {
+                activateAutoSoftEco();
+            }
+        }
+    }
+
+    if (waterUniforms && (!isEcoMode || (_optFrameIdx & 1) === 0)) {
         waterUniforms.uTime.value = elapsed;
     }
-    if (surfUniforms) {
+    if (surfUniforms && (!isEcoMode || (_optFrameIdx & 1) === 0)) {
         surfUniforms.uTime.value = elapsed;
     }
 
-    if (winterMix > 0.01 && seaIceMesh && seaIceMesh.visible) {
+    if (typeof updateArcticNightPalette === 'function') {
+        updateArcticNightPalette(false);
+    }
+
+    if (seaIceMesh && seaIceMesh.material) {
+        const wEase = winterMix * winterMix * (3.0 - 2.0 * winterMix);
+        const nEaseU = nightMix * nightMix * (3.0 - 2.0 * nightMix);
+        const mlRawU = (typeof mainlandFade !== 'undefined' && sakhalin1Built) ? mainlandFade.alpha : 0.0;
+        const mlVisU = mlRawU * mlRawU * (3.0 - 2.0 * mlRawU);
+        const s2OnlyU = Math.max(0, 1.0 - mlVisU);
+        // Ночью единый Восточно-Сахалинский пояс льда остаётся неизменным во всех 4 проектах (S2, S3, S1, СХВ)
+        const unifiedOp = wEase * Math.max(s2OnlyU, nEaseU);
+        seaIceMesh.visible = unifiedOp > 0.015;
+        seaIceMesh.material.opacity = unifiedOp;
+        seaIceMesh.material.depthWrite = unifiedOp > 0.92;
+    }
+
+    if (winterMix > 0.01 && seaIceMesh && seaIceMesh.visible && (!isEcoMode || (_optFrameIdx & 1) === 0)) {
         // Собираем актуальные позиции всех видимых судов на воде (ледокол, нефтяной танкер, газовоз СПГ)
         const activeShipsS2 = (typeof getSakhalin2ActiveVessels === 'function') ? getSakhalin2ActiveVessels() : [];
         const iceAppear = Math.min(1.0, winterMix * winterMix * (3.0 - 2.0 * winterMix) * 1.15);
+        const nightFade = nightMix * nightMix * (3.0 - 2.0 * nightMix);
 
         for (let i = 0; i < seaIceFloes.length; i++) {
             const floe = seaIceFloes[i];
             if (floe.breakAmount === undefined) floe.breakAmount = 0;
             if (floe.shipPushX === undefined) floe.shipPushX = 0;
             if (floe.shipPushZ === undefined) floe.shipPushZ = 0;
+            if (floe.baseZ === undefined) floe.baseZ = floe.z;
 
-            floe.z += dt * floe.driftSpeed;
-            if (floe.z > floe.maxZ) {
-                floe.z = floe.minZ;
-                floe.x = floe.baseX;
-                floe.breakAmount = 0;
-                floe.shipPushX = 0;
-                floe.shipPushZ = 0;
-            }
-            floe.rotY += dt * floe.rotSpeed;
-
-            let pushed = false;
-            for (let k = 0; k < seaIceObstacles.length; k++) {
-                const ob = seaIceObstacles[k];
-                const dx = floe.x - ob.x;
-                const dz = floe.z - ob.z;
-                const distSq = dx * dx + dz * dz;
-                const avoidR = ob.r + 1.1;
-                if (distSq < avoidR * avoidR) {
-                    const dist = Math.sqrt(distSq) || 0.01;
-                    const pushDirX = Math.abs(dx) < 0.25 ? 1.0 : Math.sign(dx);
-                    const strength = (1.0 - dist / avoidR) * 4.8;
-                    floe.x += pushDirX * strength * dt;
-                    if (dist < ob.r) {
-                        floe.x = ob.x + pushDirX * ob.r;
-                    }
-                    pushed = true;
-                }
+            // Часть льдин плавно дрейфует вдоль течения, часть мягко подёргивается на месте (без ухода в берег)
+            const ampX = floe.driftAmpX !== undefined ? floe.driftAmpX : 0.12;
+            const ampZ = floe.driftAmpZ !== undefined ? floe.driftAmpZ : 0.12;
+            const dRate = floe.driftRate !== undefined ? floe.driftRate : (floe.driftSpeed * 1.35);
+            const swayX = Math.sin(elapsed * dRate + floe.phase) * ampX;
+            const swayZ = Math.cos(elapsed * (dRate * 0.85) + floe.phase * 1.3) * ampZ;
+            let homeX = floe.baseX + swayX;
+            let homeZ = floe.baseZ + swayZ;
+            if (floe.isDrifter && typeof isFloeClearOfSakhalin === 'function' && !isFloeClearOfSakhalin(homeX, homeZ, floe.rad * 0.88)) {
+                homeX = floe.baseX + swayX * 0.20;
+                homeZ = floe.baseZ + swayZ * 0.20;
             }
 
             // Физическое раздвигание и проламывание льдин ледоколом, нефтяным танкером и газовозом СПГ
             let hitByShip = false;
-            const curFx = floe.x + floe.shipPushX;
-            const curFz = floe.z + floe.shipPushZ;
+            const curFx = homeX + floe.shipPushX;
+            const curFz = homeZ + floe.shipPushZ;
             for (let s = 0; s < activeShipsS2.length; s++) {
                 const sh = activeShipsS2[s];
                 const dx = curFx - sh.x;
@@ -462,51 +649,107 @@ function animate() {
                     const nx = dx / dist;
                     const nz = dz / dist;
                     const impact = 1.0 - dist / sh.r;
-                    floe.shipPushX += nx * (2.6 + impact * 5.8) * Math.min(1, dt * 7.5);
-                    floe.shipPushZ += nz * (2.6 + impact * 5.8) * Math.min(1, dt * 7.5);
-                    floe.rotY += dt * (nx >= 0 ? 3.2 : -3.2);
-                    if (impact * 1.35 > floe.breakAmount) {
-                        floe.breakAmount = Math.min(1.0, impact * 1.35);
+                    const candPushX = floe.shipPushX + nx * (2.2 + impact * 4.5) * Math.min(1, dt * 6.5);
+                    const candPushZ = floe.shipPushZ + nz * (2.2 + impact * 4.5) * Math.min(1, dt * 6.5);
+                    // Не даём кораблю затолкать льдину на остров
+                    if (typeof isFloeClearOfSakhalin !== 'function' || isFloeClearOfSakhalin(homeX + candPushX, homeZ + candPushZ, floe.rad * 0.9)) {
+                        floe.shipPushX = candPushX;
+                        floe.shipPushZ = candPushZ;
+                    }
+                    if (impact * 1.25 > floe.breakAmount) {
+                        floe.breakAmount = Math.min(1.0, impact * 1.25);
                     }
                     hitByShip = true;
-                    pushed = true;
                 }
             }
 
             if (!hitByShip) {
-                const relax = Math.min(1, dt * 0.42);
+                const relax = Math.min(1, dt * 0.55);
                 floe.shipPushX += (0 - floe.shipPushX) * relax;
                 floe.shipPushZ += (0 - floe.shipPushZ) * relax;
                 if (floe.breakAmount > 0) {
-                    floe.breakAmount = Math.max(0, floe.breakAmount - dt * 0.22);
+                    floe.breakAmount = Math.max(0, floe.breakAmount - dt * 0.25);
                 }
             }
 
-            if (floe.x < 34) {
-                const inLand = isPointInPolygon(floe.x, floe.z, SAKHALIN_OUTLINE);
-                const dShore = distanceToShoreline(floe.x, floe.z, SAKHALIN_OUTLINE);
-                if (inLand || dShore < 1.25) {
-                    floe.x += dt * (inLand ? 7.5 : 3.2);
-                    pushed = true;
+            // Отталкиваем от платформ/маяка, если корабль толкнул льдину близко к ним
+            for (let k = 0; k < seaIceObstacles.length; k++) {
+                const ob = seaIceObstacles[k];
+                const ox = (homeX + floe.shipPushX) - ob.x;
+                const oz = (homeZ + floe.shipPushZ) - ob.z;
+                const minOb = ob.r + floe.rad + 0.35;
+                const d2 = ox * ox + oz * oz;
+                if (d2 < minOb * minOb) {
+                    const d = Math.sqrt(d2) || 0.01;
+                    const push = minOb - d;
+                    floe.shipPushX += (ox / d) * push;
+                    floe.shipPushZ += (oz / d) * push;
                 }
             }
 
-            if (!pushed) {
-                floe.x += (floe.baseX - floe.x) * Math.min(1, dt * 0.45);
-            }
+            let sLife = floe.nightOnly ? nightFade : 1.0;
+            floe._smoothLife = sLife;
+            floe._homeX = homeX;
+            floe._homeZ = homeZ;
+            floe._curX = homeX + floe.shipPushX;
+            floe._curZ = homeZ + floe.shipPushZ;
+        }
 
-            const fadeIn = Math.min(1.0, Math.max(0.0, (floe.z - floe.minZ) / 16.0));
-            const fadeOut = Math.min(1.0, Math.max(0.0, (floe.maxZ - floe.z) / 24.0));
-            const lifeScale = Math.min(fadeIn, fadeOut);
-            const smoothLife = lifeScale * lifeScale * (3.0 - 2.0 * lifeScale);
+        // 2 прохода мягкого разведения льдин S2 друг от друга (если их сдвинул корабль) — без вращения!
+        const nS2 = seaIceFloes.length;
+        for (let pass = 0; pass < 2; pass++) {
+            for (let i = 0; i < nS2; i++) {
+                const a = seaIceFloes[i];
+                if (a._smoothLife < 0.12) continue;
+                for (let j = i + 1; j < nS2; j++) {
+                    const b = seaIceFloes[j];
+                    if (b._smoothLife < 0.12) continue;
+                    const dx = a._curX - b._curX;
+                    if (dx > 9 || dx < -9) continue;
+                    const dz = a._curZ - b._curZ;
+                    if (dz > 9 || dz < -9) continue;
+                    const minDist = (a.rad + b.rad) * 1.12 + 0.18;
+                    const distSq = dx * dx + dz * dz;
+                    if (distSq < minDist * minDist) {
+                        const dist = Math.sqrt(distSq) || 0.01;
+                        const overlap = (minDist - dist) * 0.52;
+                        const nx = dx / dist;
+                        const nz = dz / dist;
+                        a.shipPushX += nx * overlap;
+                        a.shipPushZ += nz * overlap;
+                        b.shipPushX -= nx * overlap;
+                        b.shipPushZ -= nz * overlap;
+                        a._curX = a._homeX + a.shipPushX;
+                        a._curZ = a._homeZ + a.shipPushZ;
+                        b._curX = b._homeX + b.shipPushX;
+                        b._curZ = b._homeZ + b.shipPushZ;
+                    }
+                }
+            }
+        }
+
+        for (let i = 0; i < nS2; i++) {
+            const floe = seaIceFloes[i];
+            const smoothLife = floe._smoothLife;
             const crushScale = Math.max(0.28, 1.0 - floe.breakAmount * 0.65);
 
+            // Финальный барьер от берега после разведения
+            if ((floe.shipPushX !== 0 || floe.shipPushZ !== 0) &&
+                typeof isFloeClearOfSakhalin === 'function' &&
+                !isFloeClearOfSakhalin(floe._curX, floe._curZ, floe.rad * 0.88)) {
+                floe.shipPushX *= 0.2;
+                floe.shipPushZ *= 0.2;
+                floe._curX = floe._homeX + floe.shipPushX;
+                floe._curZ = floe._homeZ + floe.shipPushZ;
+            }
+
+            const yawOsc = floe.isDrifter ? Math.sin(elapsed * 0.14 + floe.phase) * 0.065 : Math.sin(elapsed * 0.28 + floe.phase) * 0.018;
             _iceDummy.position.set(
-                floe.x + floe.shipPushX,
-                (floe.yBase || 0.08) - floe.breakAmount * 0.05 + Math.sin(elapsed * 1.4 + floe.phase) * 0.012,
-                floe.z + floe.shipPushZ
+                floe._curX,
+                (floe.yBase || 0.088) - floe.breakAmount * 0.045 + Math.sin(elapsed * 1.35 + floe.phase) * 0.009,
+                floe._curZ
             );
-            _iceDummy.rotation.set(floe.breakAmount * 0.28, floe.rotY, floe.breakAmount * 0.22);
+            _iceDummy.rotation.set(floe.breakAmount * 0.18, floe.rotY + yawOsc, floe.breakAmount * 0.14);
             _iceDummy.scale.set(
                 Math.max(0.001, floe.scaleX * smoothLife * crushScale * iceAppear),
                 Math.max(0.001, smoothLife * iceAppear),
@@ -536,12 +779,13 @@ function animate() {
         scene.background.lerpColors(_dayBgColor, _nightBgColor, nightMix);
         if (scene.fog) scene.fog.color.copy(scene.background);
 
-        if (hemiLight) hemiLight.intensity = 0.86 - nightMix * 0.44;
+        if (hemiLight) hemiLight.intensity = 0.94 - nightMix * 0.52;
         if (dirLight) {
-            dirLight.intensity = 1.32 - nightMix * 0.70;
+            dirLight.intensity = 1.32 - nightMix * 0.74;
             dirLight.color.lerpColors(_daySunColor, _nightMoonColor, nightMix);
         }
-        if (fillLight) fillLight.intensity = 0.35 + nightMix * 0.18;
+        if (fillLight) fillLight.intensity = 0.44 + nightMix * 0.12;
+        if (renderer) renderer.toneMappingExposure = 1.06 - nightMix * 0.14;
         if (waterUniforms) waterUniforms.uNightMix.value = nightMix;
         if (surfUniforms) surfUniforms.uNightMix.value = nightMix;
 
@@ -571,22 +815,28 @@ function animate() {
         }
     }
 
-    if (tourState.active && !cameraTransition.active) {
+    if (tourState.active && !cameraTransition.active && !isProjInfoOpen) {
+        const isOverviewPhase = (tourState.phase === 'project_overview');
+        const phaseDuration = isOverviewPhase ? (tourState.overviewDuration || 2.0) : tourState.stepDuration;
         tourState.timer += dt;
-        const progress = Math.min(1, tourState.timer / tourState.stepDuration);
+        const progress = Math.min(1, tourState.timer / phaseDuration);
         const barEl = document.getElementById('tour-progress-bar');
         if (barEl) barEl.style.width = `${Math.round(progress * 100)}%`;
 
         const offsetX = camera.position.x - controls.target.x;
         const offsetZ = camera.position.z - controls.target.z;
-        const orbitAngle = dt * 0.22;
+        const orbitAngle = dt * (isOverviewPhase ? 0.12 : 0.22);
         const cosA = Math.cos(orbitAngle);
         const sinA = Math.sin(orbitAngle);
         camera.position.x = controls.target.x + offsetX * cosA - offsetZ * sinA;
         camera.position.z = controls.target.z + offsetX * sinA + offsetZ * cosA;
 
-        if (tourState.timer >= tourState.stepDuration) {
-            goToTourStep(tourState.index + 1);
+        if (tourState.timer >= phaseDuration) {
+            if (isOverviewPhase) {
+                goToTourStep(tourState.pendingStepIndex);
+            } else {
+                goToTourStep(tourState.index + 1);
+            }
         }
     }
 
@@ -707,22 +957,6 @@ function animate() {
 
             if (activeFacilityId === ship.facility.id) {
                 updateShipStatusCard(ship);
-                if (!cameraTransition.active) {
-                    const dx = ship.group.position.x - prevX;
-                    const dz = ship.group.position.z - prevZ;
-                    if (Math.hypot(dx, dz) > 6.0) {
-                        const camOffX = camera.position.x - controls.target.x;
-                        const camOffY = camera.position.y - controls.target.y;
-                        const camOffZ = camera.position.z - controls.target.z;
-                        const newTarget = ship.group.position.clone();
-                        const newPos = new THREE.Vector3(newTarget.x + camOffX, newTarget.y + camOffY, newTarget.z + camOffZ);
-                        startCameraFly(newPos, newTarget, { duration: 1.15, arcHeight: 10, smoothMode: true });
-                    } else {
-                        _tmpShipDelta.set(dx, 0, dz);
-                        camera.position.add(_tmpShipDelta);
-                        controls.target.add(_tmpShipDelta);
-                    }
-                }
             }
         }
 
@@ -731,6 +965,11 @@ function animate() {
                 const p = pipelineFlowParticles[i];
                 p.t = (p.t + dt * p.speed * productionRate) % 1.0;
                 p.curve.getPointAt(p.t, p.mesh.position);
+                if (_tmpPipeTan && _tmpPipeLook) {
+                    p.curve.getTangentAt(p.t, _tmpPipeTan);
+                    _tmpPipeLook.copy(p.mesh.position).add(_tmpPipeTan);
+                    p.mesh.lookAt(_tmpPipeLook);
+                }
             }
         }
     }
@@ -751,6 +990,11 @@ function animate() {
                 const p = s1PipelineFlowParticles[i];
                 p.t = (p.t + dt * p.speed * productionRate) % 1.0;
                 p.curve.getPointAt(p.t, p.mesh.position);
+                if (_tmpPipeTan && _tmpPipeLook) {
+                    p.curve.getTangentAt(p.t, _tmpPipeTan);
+                    _tmpPipeLook.copy(p.mesh.position).add(_tmpPipeTan);
+                    p.mesh.lookAt(_tmpPipeLook);
+                }
             }
         }
         for (let i = 0; i < s1MovingShips.length; i++) {
@@ -768,8 +1012,9 @@ function animate() {
 
                 // Для газовоза СПГ и танкера ТОН точные 3D-шланги рисует s2Runtime (прямо от жёлтых стендеров и башни ВПУ)
                 const useCustomRuntimeHose = (ship.facility.id === 'lng-carrier' || ship.facility.id === 'tanker-aniva');
-                ship.transferGroup.visible = !useCustomRuntimeHose;
-                if (!useCustomRuntimeHose) {
+                const isShipShown = Boolean(ship.group && ship.group.visible);
+                ship.transferGroup.visible = isShipShown && !useCustomRuntimeHose;
+                if (isShipShown && !useCustomRuntimeHose) {
                     const posArr = ship.transferLine.geometry.attributes.position.array;
                     posArr[0] = ship.group.position.x;
                     posArr[1] = ship.group.position.y + 0.55;
@@ -832,24 +1077,77 @@ function animate() {
             applyShipCycleFade(ship, true);
             if (activeFacilityId === ship.facility.id) {
                 updateShipStatusCard(ship);
-                if (!cameraTransition.active) {
-                    const dx = ship.group.position.x - prevX;
-                    const dz = ship.group.position.z - prevZ;
-                    if (Math.hypot(dx, dz) > 6.0) {
-                        const camOffX = camera.position.x - controls.target.x;
-                        const camOffY = camera.position.y - controls.target.y;
-                        const camOffZ = camera.position.z - controls.target.z;
-                        const newTarget = ship.group.position.clone();
-                        const newPos = new THREE.Vector3(newTarget.x + camOffX, newTarget.y + camOffY, newTarget.z + camOffZ);
-                        startCameraFly(newPos, newTarget, { duration: 1.15, arcHeight: 10, smoothMode: true });
-                    } else {
-                        _tmpShipDelta.set(dx, 0, dz);
-                        camera.position.add(_tmpShipDelta);
-                        controls.target.add(_tmpShipDelta);
-                    }
-                }
             }
         }
+    }
+
+    // Мягкое «дыхание» тонких световых колец выделения (без лишних аллокаций)
+    const activeRingMap = isFarEastProject() ? s1FacilityModelsMap : facilityModelsMap;
+    if (activeRingMap) {
+        activeRingMap.forEach((entry, key) => {
+            const ring = entry && entry.selectionRing;
+            if (!ring || !ring.visible || !ring.material || !ring.userData || ring.userData.baseOpacity === undefined) return;
+            const bs = ring.userData.baseScale || 1.0;
+            const ph = ring.userData.phase || 0;
+            if (activeFacilityId === key) {
+                const pulse = Math.sin(elapsed * 3.1);
+                ring.scale.setScalar(bs * (1.06 + pulse * 0.045));
+                ring.material.opacity = 0.80 + pulse * 0.16;
+            } else {
+                const idleBase = activeFacilityId ? 0.24 : ring.userData.baseOpacity;
+                const idlePulse = Math.sin(elapsed * 1.45 + ph);
+                ring.scale.setScalar(bs * (1.0 + idlePulse * 0.015));
+                ring.material.opacity = idleBase + idlePulse * 0.05;
+            }
+        });
+    }
+
+    if (!isEcoMode || (typeof worldClouds !== 'undefined' && (worldClouds.animating || worldClouds.floorDirty)) || (_optFrameIdx & 3) === 0) {
+        updateWorldClouds(dt, elapsed);
+    }
+    updateProjectCrossfade(dt);
+    updateGoldMasterPolish(dt, elapsed);
+    updateSakhalin2Runtime(dt, elapsed);
+    updateSoundDesignV25(dt, elapsed);
+    if (sakhalin1Built) updateFarEastAlive(dt, elapsed);
+
+    // Честное слежение камеры за выбранным судном ПОСЛЕ всех корректировок позиции (включая runtime.js у причала!)
+    const activeShipsList = (typeof getActiveMovingShips === 'function') ? getActiveMovingShips() : [];
+    for (let i = 0; i < activeShipsList.length; i++) {
+        const ship = activeShipsList[i];
+        if (!ship || !ship.group) continue;
+        const curX = ship.group.position.x;
+        const curZ = ship.group.position.z;
+        const hasPrev = (typeof ship._lastFinalX === 'number' && typeof ship._lastFinalZ === 'number');
+
+        if (hasPrev && activeFacilityId === ship.facility.id && !cameraTransition.active && window._shipFollowDetachedId !== ship.facility.id) {
+            const dx = curX - ship._lastFinalX;
+            const dz = curZ - ship._lastFinalZ;
+            const jumpDist = Math.hypot(dx, dz);
+            if (jumpDist > 6.0) {
+                // Судно завершило рейс и вернулось на точку сбора — плавно перелетаем за ним, сохраняя ракурс пользователя
+                const followOffset = new THREE.Vector3(
+                    camera.position.x - controls.target.x,
+                    camera.position.y - controls.target.y,
+                    camera.position.z - controls.target.z
+                );
+                const newTarget = ship.group.position.clone();
+                const newPos = newTarget.clone().add(followOffset);
+                startCameraFly(newPos, newTarget, {
+                    duration: 1.05,
+                    arcHeight: 8,
+                    smoothMode: true,
+                    followShipId: ship.facility.id,
+                    followOffset: followOffset
+                });
+            } else if (jumpDist > 0.00001) {
+                _tmpShipDelta.set(dx, 0, dz);
+                camera.position.add(_tmpShipDelta);
+                controls.target.add(_tmpShipDelta);
+            }
+        }
+        ship._lastFinalX = curX;
+        ship._lastFinalZ = curZ;
     }
 
     if (cameraTransition.active) {
@@ -862,13 +1160,17 @@ function animate() {
         if (activeFacilityId) {
             const activeFac = getActiveFacilitiesList().find(f => f.id === activeFacilityId);
             if (activeFac && activeFac.isMovingShip && activeFac.position) {
-                const distMult = isMobileViewport() ? 1.18 : 1.0;
                 cameraTransition.endTarget.copy(activeFac.position);
-                cameraTransition.endPos.set(
-                    activeFac.position.x + 10.5 * distMult,
-                    activeFac.position.y + 8.5 * distMult,
-                    activeFac.position.z + 10.5 * distMult
-                );
+                if (cameraTransition.followShipId === activeFacilityId && cameraTransition.followOffset) {
+                    cameraTransition.endPos.copy(activeFac.position).add(cameraTransition.followOffset);
+                } else {
+                    const distMult = isMobileViewport() ? 1.18 : 1.0;
+                    cameraTransition.endPos.set(
+                        activeFac.position.x + 10.5 * distMult,
+                        activeFac.position.y + 8.5 * distMult,
+                        activeFac.position.z + 10.5 * distMult
+                    );
+                }
             }
         }
 
@@ -879,20 +1181,17 @@ function animate() {
         controls.target.lerpVectors(cameraTransition.startTarget, cameraTransition.endTarget, ease);
 
         if (t >= 1) {
+            camera.position.copy(cameraTransition.endPos);
+            controls.target.copy(cameraTransition.endTarget);
             cameraTransition.active = false;
             cameraTransition.arcHeight = 0;
             cameraTransition.smoothMode = false;
+            cameraTransition.followShipId = null;
+            cameraTransition.followOffset = null;
             cameraTransition.duration = 1.15;
         }
     }
-
-    updateWorldClouds(dt, elapsed);
-    updateProjectCrossfade(dt);
-    updateGoldMasterPolish(dt, elapsed);
-    updateSakhalin2Runtime(dt, elapsed);
-    updateSoundDesignV25(dt, elapsed);
-    if (sakhalin1Built) updateFarEastAlive(dt, elapsed);
-    if (sakhalin1Built && isFarEastProject()) {
+    if (sakhalin1Built && isFarEastProject() && (!isEcoMode || (_optFrameIdx & 1) === 0)) {
         updateSakhalin1SeaIce(dt, elapsed);
     }
     updateTaigaLod();
@@ -902,7 +1201,33 @@ function animate() {
         if (Math.abs(camera.fov - 42) <= 0.05) camera.fov = 42;
         camera.updateProjectionMatrix();
     }
+    // Мягкое подтягивание лимита отдаления (maxDistance) после смены вкладки — убирает резкий рывок зума при движении мыши
+    if (controls && typeof window._targetMaxDistance === 'number' && controls.maxDistance > window._targetMaxDistance) {
+        const curCamDist = camera ? camera.position.distanceTo(controls.target) : window._targetMaxDistance;
+        if (cameraTransition.active) {
+            controls.maxDistance = Math.max(window._targetMaxDistance, curCamDist + 20);
+        } else if (curCamDist <= window._targetMaxDistance + 1.0) {
+            controls.maxDistance = window._targetMaxDistance;
+        } else {
+            controls.maxDistance += (window._targetMaxDistance - controls.maxDistance) * Math.min(1, dt * 2.2);
+            if (Math.abs(controls.maxDistance - window._targetMaxDistance) < 0.5) {
+                controls.maxDistance = window._targetMaxDistance;
+            }
+        }
+    }
     controls.update();
+
+    // Ограничиваем высоту цели камеры, чтобы при горизонтальном ракурсе и ПКМ-сдвиге нельзя было улететь бесконечно вверх или под землю
+    if (controls && camera && !isGlobeIntroActive && !isReturningToGlobe && !cameraTransition.active) {
+        const minTargetY = isSubseaMode ? -12 : 0;
+        const maxTargetY = 24;
+        if (controls.target.y < minTargetY || controls.target.y > maxTargetY) {
+            const clampedY = Math.max(minTargetY, Math.min(maxTargetY, controls.target.y));
+            const dy = clampedY - controls.target.y;
+            controls.target.y = clampedY;
+            camera.position.y += dy;
+        }
+    }
 
     if (compassNeedleEl) {
         const az = Math.atan2(
@@ -916,10 +1241,18 @@ function animate() {
         }
     }
 
-    window._mobileDomTick = (window._mobileDomTick || 0) + 1;
-    if (!isMobileViewport() || (window._mobileDomTick % 2 === 0)) {
-        updateMarkersPosition();
+    // В режиме «Авто» тени кэшируются и обновляются периодически (снимает ~30-40% нагрузки на GPU без потери вида)
+    if (renderer && renderer.shadowMap && renderer.shadowMap.enabled && !renderer.shadowMap.autoUpdate) {
+        const shadowStride = isSoftEco ? 30 : 18;
+        if ((_optFrameIdx % shadowStride) === 0) {
+            renderer.shadowMap.needsUpdate = true;
+        }
     }
+
+    // Синхронизируем матрицу камеры перед проекцией DOM-маркеров и обновляем их на каждом кадре
+    // (включая телефоны), чтобы таблички плавно держались на своих 3D-точках без дёрганья
+    camera.updateMatrixWorld();
+    updateMarkersPosition();
     renderer.render(scene, camera);
 }
 
@@ -943,17 +1276,18 @@ function applyShipCycleFade(ship, isS1Ship) {
         const seen = new Set();
         ship.group.traverse(obj => {
             if (!obj.material) return;
-            // Кольцо выбора и невидимый хитбокс не трогаем
-            if (obj.material.visible === false || (obj.geometry && obj.geometry.type === 'RingGeometry')) return;
+            // Кольцо выбора, невидимый хитбокс и шейдерные лучи прожектора не трогаем
+            if (obj.material.visible === false || obj.userData.isSearchlightBeam || obj.material.isShaderMaterial || (obj.geometry && obj.geometry.type === 'RingGeometry')) return;
             const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
             for (let i = 0; i < mats.length; i++) {
                 const m = mats[i];
                 if (!m || seen.has(m)) continue;
                 seen.add(m);
+                const hasBase = m.userData && m.userData._shipOpaque;
                 list.push({
                     mat: m,
-                    origTransparent: Boolean(m.transparent),
-                    origOpacity: m.opacity !== undefined ? m.opacity : 1.0
+                    origTransparent: hasBase ? false : Boolean(m.transparent),
+                    origOpacity: hasBase ? 1.0 : (m.opacity !== undefined ? m.opacity : 1.0)
                 });
             }
         });
@@ -961,15 +1295,33 @@ function applyShipCycleFade(ship, isS1Ship) {
     }
 
     const isFading = fade < 0.995;
-    for (let i = 0; i < ship._fadeMats.length; i++) {
-        const e = ship._fadeMats[i];
-        if (e.mat === ship.group.userData.wakeMat) continue;
-        const wantTrans = isFading ? true : e.origTransparent;
-        if (e.mat.transparent !== wantTrans) {
-            e.mat.transparent = wantTrans;
-            e.mat.needsUpdate = true;
+    const isEcoFade = (typeof graphicsQualityMode !== 'undefined' && graphicsQualityMode === 'low');
+    if (isEcoFade) {
+        // В «Эконом» избегаем переключения transparent + needsUpdate (0 перекомпиляций WebGL-шейдеров и 0 микрофризов)
+        if (ship._wasFading) {
+            for (let i = 0; i < ship._fadeMats.length; i++) {
+                const e = ship._fadeMats[i];
+                if (e.mat === ship.group.userData.wakeMat) continue;
+                if (e.mat.transparent !== e.origTransparent) {
+                    e.mat.transparent = e.origTransparent;
+                    e.mat.needsUpdate = true;
+                }
+                e.mat.opacity = e.origOpacity;
+            }
+            ship._wasFading = false;
         }
-        e.mat.opacity = isFading ? (e.origOpacity * fade) : e.origOpacity;
+    } else if (isFading || ship._wasFading) {
+        for (let i = 0; i < ship._fadeMats.length; i++) {
+            const e = ship._fadeMats[i];
+            if (e.mat === ship.group.userData.wakeMat) continue;
+            const wantTrans = isFading ? true : e.origTransparent;
+            if (e.mat.transparent !== wantTrans) {
+                e.mat.transparent = wantTrans;
+                e.mat.needsUpdate = true;
+            }
+            e.mat.opacity = isFading ? (e.origOpacity * fade) : e.origOpacity;
+        }
+        ship._wasFading = isFading;
     }
 
     if (ship.group.userData.wakeMat) {

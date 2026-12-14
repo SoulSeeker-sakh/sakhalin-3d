@@ -1,14 +1,17 @@
-const CACHE_NAME = 'sakhalin-3d-v2';
+const CACHE_NAME = 'sakhalin-3d-v6';
 const ASSETS = [
   './',
   './index.html',
   './manifest.json',
+  './icons/atlas-icon.png',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './src/styles/main.css',
   './src/core/state.js',
   './src/data/coastline.js',
   './src/data/facilities.js',
+  './src/data/blender-infra-models.js',
+  './src/data/blender-island-patch.js',
   './src/data/partner-logos-data.js',
   './src/terrain/utils.js',
   './src/terrain/ocean-and-island.js',
@@ -20,6 +23,8 @@ const ASSETS = [
   './src/sakhalin1/models-and-pipelines.js',
   './src/sakhalin1/clouds-and-neighbors.js',
   './src/sakhalin1/project-switch.js',
+  './src/data/project-dossier.js',
+  './src/data/project-dossier-en.js',
   './src/ui/controls.js',
   './src/engine/main-loop.js',
   './src/intro/sakhgu-emblem-data.js',

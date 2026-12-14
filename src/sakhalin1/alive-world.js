@@ -11,6 +11,12 @@ const farEastAlive = {
     built: false,
     group: null,
     waterMat: null,
+    riverMat: null,
+    amurMouthMat: null,
+    riverTex: null,
+    riverCanvas: null,
+    riverCtx: null,
+    riverLastKey: '',
     russkyIslandMat: null,
     bridgeGlowMats: [],
     ferryGroup: null,
@@ -32,27 +38,195 @@ const farEastAlive = {
 };
 
 const _feWaterDaySummer = new THREE.Color(0x166494);
-const _feWaterDayWinter = new THREE.Color(0xbcdaf0);
+const _feWaterDayWinter = new THREE.Color(0x7cc4f0);
 const _feWaterNightSummer = new THREE.Color(0x0b2a47);
-const _feWaterNightWinter = new THREE.Color(0x456682);
+const _feWaterNightWinter = new THREE.Color(0x8ac4e3);
+const _feRiverEdgeDayWinter = new THREE.Color(0x0d426e);
+const _feRiverEdgeNightWinter = new THREE.Color(0x3a7096);
+const _feRiverInnerDayWinter = new THREE.Color(0x276ea5);
+const _feRiverInnerNightWinter = new THREE.Color(0x5d96ba);
 const _feWaterTmpDay = new THREE.Color();
 const _feWaterTmpNight = new THREE.Color();
+const _feRiverTmpA = new THREE.Color();
+const _feRiverTmpB = new THREE.Color();
+const _feRiverTmpC = new THREE.Color();
 const _feProjVec = new THREE.Vector3();
 const _fePlanePos = new THREE.Vector3();
 const _fePlaneNext = new THREE.Vector3();
 
-// Построение аккуратной 3D-ленты реки с естественным выходом устья в море на береговой линии (v24)
+// Динамическая поперечная текстура рек ДВ (u=0..1 от берега к берегу):
+// - Лето: равномерная синяя вода (день/ночь)
+// - Зима днём: почти замёрзшая, нежно-голубая, едва различимая
+// - Зима ночью: полностью замёрзший белый лёд в центре + чёткий синий ободок по берегам
+function updateFarEastRiverTexture(wMix, nMix, force) {
+    if (!farEastAlive.riverCtx || !farEastAlive.riverTex) return;
+    const w = Math.max(0, Math.min(1, wMix));
+    const n = Math.max(0, Math.min(1, nMix));
+    const key = Math.round(w * 50) + '_' + Math.round(n * 50);
+    if (!force && farEastAlive.riverLastKey === key) return;
+    farEastAlive.riverLastKey = key;
+
+    // Летний цвет (день -> ночь)
+    _feWaterTmpDay.copy(_feWaterDaySummer).lerp(_feWaterNightSummer, n);
+
+    // Зимний центр (день: нежно-голубой -> ночь: белый лёд)
+    _feRiverTmpA.copy(_feWaterDayWinter).lerp(_feWaterNightWinter, n);
+    // Зимний внешний край берега (день: мягкий голубой -> ночь: синий ободок)
+    _feRiverTmpB.copy(_feRiverEdgeDayWinter).lerp(_feRiverEdgeNightWinter, n);
+    // Зимний внутренний край ободка (мягкий переход к белому центру)
+    _feRiverTmpC.copy(_feRiverInnerDayWinter).lerp(_feRiverInnerNightWinter, n);
+
+    // Смешивание лето -> зима
+    _feRiverTmpA.lerpColors(_feWaterTmpDay, _feRiverTmpA, w);
+    _feRiverTmpB.lerpColors(_feWaterTmpDay, _feRiverTmpB, w);
+    _feRiverTmpC.lerpColors(_feWaterTmpDay, _feRiverTmpC, w);
+
+    const centerCss = '#' + _feRiverTmpA.getHexString();
+    const edgeCss = '#' + _feRiverTmpB.getHexString();
+    const innerCss = '#' + _feRiverTmpC.getHexString();
+
+    const ctx = farEastAlive.riverCtx;
+    const cw = farEastAlive.riverCanvas.width;
+    const ch = farEastAlive.riverCanvas.height;
+    const grad = ctx.createLinearGradient(0, 0, cw, 0);
+    grad.addColorStop(0.00, edgeCss);
+    grad.addColorStop(0.11, innerCss);
+    grad.addColorStop(0.20, centerCss);
+    grad.addColorStop(0.50, centerCss);
+    grad.addColorStop(0.80, centerCss);
+    grad.addColorStop(0.89, innerCss);
+    grad.addColorStop(1.00, edgeCss);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, cw, ch);
+    farEastAlive.riverTex.needsUpdate = true;
+}
+
+// Точная высота верхней плоскости плиты Китая (addLowPolyLand depth=0.22, yPos=0.01, bevel=0.05 -> 0.28)
+const CHINA_PLATEAU_TOP_Y = 0.28;
+
+// Поиск точной точки пересечения зелёного склона РФ с плитой Китая (getFarEastMeshElevation === targetY) вдоль нормали
+// signDir: 0 = любой переход, +1 = только Китай(-)->РФ(+), -1 = только РФ(+)->Китай(-)
+function snapPointToChinaSeam(x, z, nx, nz, targetY = CHINA_PLATEAU_TOP_Y, signDir = 0) {
+    const maxRange = 6.0;
+    const steps = 48;
+    const stepSize = (maxRange * 2) / steps;
+    let bestS = null;
+    let bestAbs = Infinity;
+
+    let prevS = -maxRange;
+    let prevVal = getFarEastMeshElevation(x + nx * prevS, z + nz * prevS) - targetY;
+
+    for (let k = 1; k <= steps; k++) {
+        const curS = -maxRange + k * stepSize;
+        const curVal = getFarEastMeshElevation(x + nx * curS, z + nz * curS) - targetY;
+        const isRising = prevVal <= 0 && curVal >= 0;
+        const isFalling = prevVal >= 0 && curVal <= 0;
+        const validCross = signDir > 0 ? isRising : (signDir < 0 ? isFalling : (isRising || isFalling));
+        if (validCross) {
+            let lo = prevS, hi = curS, loV = prevVal;
+            for (let it = 0; it < 7; it++) {
+                const mid = (lo + hi) * 0.5;
+                const midV = getFarEastMeshElevation(x + nx * mid, z + nz * mid) - targetY;
+                if ((loV <= 0 && midV <= 0) || (loV >= 0 && midV >= 0)) {
+                    lo = mid;
+                    loV = midV;
+                } else {
+                    hi = mid;
+                }
+            }
+            const sCross = (lo + hi) * 0.5;
+            if (Math.abs(sCross) < bestAbs) {
+                bestAbs = Math.abs(sCross);
+                bestS = sCross;
+            }
+        }
+        prevS = curS;
+        prevVal = curVal;
+    }
+
+    if (bestS === null) return { x, z };
+    return { x: x + nx * bestS, z: z + nz * bestS };
+}
+
+// Построение аккуратной 3D-ленты реки, плотно лежащей на земле (раздельная высота краёв, без левитации!)
 function createRiverRibbonMesh(lonLatPoints, widthStart, widthEnd, samples, mat, opts) {
     const options = opts || {};
+    const taperStart = Boolean(options.taperStart);
+    const taperStartFrac = options.taperStartFrac || 0.36;
     const taperEnd = Boolean(options.taperEnd);
-    const rawPts = lonLatPoints.map(([lon, lat]) => {
-        const [x, z] = lonLatToXZ(lon, lat);
-        return new THREE.Vector3(x, 0, z);
-    });
+    const taperEndMerge = Boolean(options.taperEndMerge);
+    const yLift = options.yLift !== undefined ? options.yLift : 0.030;
+    const minFloorAll = options.minFloor !== undefined ? options.minFloor : 0.05;
+    const startTargetY = options.startTargetY !== undefined ? options.startTargetY : null;
+    const startHoldT = options.startHoldT || 0.0;
+    const startRampT = options.startRampT || 0.12;
+    const borderFromT = options.borderFromT !== undefined ? options.borderFromT : -1;
+    const borderToT = options.borderToT !== undefined ? options.borderToT : -1;
+    const borderFadePts = options.borderFadePts !== undefined ? options.borderFadePts : 6;
+    const borderSign = options.borderSign !== undefined ? options.borderSign : 0;
+    const hasBorderSnap = borderToT > borderFromT && borderToT > 0;
+
+    const rawPts = options.isWorldPoints
+        ? lonLatPoints.map(p => new THREE.Vector3(p.x, 0, p.z))
+        : lonLatPoints.map(([lon, lat]) => {
+            const [x, z] = lonLatToXZ(lon, lat);
+            return new THREE.Vector3(x, 0, z);
+        });
     const curve = new THREE.CatmullRomCurve3(rawPts, false, 'centripetal');
     const sampled = curve.getPoints(samples);
 
+    // Если участок реки является границей с Китаем — привязываем его точно к линии стыка (y = 0.28)
+    if (hasBorderSnap) {
+        const iStart = Math.max(0, Math.round(borderFromT * samples));
+        const iEnd = Math.min(samples, Math.round(borderToT * samples));
+        const snapped = sampled.map(p => new THREE.Vector3(p.x, 0, p.z));
+
+        for (let i = iStart; i <= iEnd; i++) {
+            const prev = sampled[Math.max(0, i - 1)];
+            const next = sampled[Math.min(samples, i + 1)];
+            let tx = next.x - prev.x;
+            let tz = next.z - prev.z;
+            const tLen = Math.hypot(tx, tz) || 1;
+            const nx = -tz / tLen;
+            const nz = tx / tLen;
+            const hit = snapPointToChinaSeam(sampled[i].x, sampled[i].z, nx, nz, CHINA_PLATEAU_TOP_Y, borderSign);
+            // Мягкий fade-in / fade-out на концах приграничного участка, чтобы стыки были без ступенек
+            let w = 1.0;
+            if (iStart > 0 && i - iStart < borderFadePts) {
+                const u = (i - iStart) / borderFadePts;
+                w = u * u * (3 - 2 * u);
+            }
+            if (iEnd < samples && iEnd - i < borderFadePts) {
+                const u = (iEnd - i) / borderFadePts;
+                w = Math.min(w, u * u * (3 - 2 * u));
+            }
+            snapped[i].x = sampled[i].x + (hit.x - sampled[i].x) * w;
+            snapped[i].z = sampled[i].z + (hit.z - sampled[i].z) * w;
+        }
+
+        // 5 мягких проходов сглаживания по приграничному участку — убирает любые ступеньки и изломы
+        for (let pass = 0; pass < 5; pass++) {
+            const tmpX = new Float32Array(samples + 1);
+            const tmpZ = new Float32Array(samples + 1);
+            for (let i = 0; i <= samples; i++) {
+                tmpX[i] = snapped[i].x;
+                tmpZ[i] = snapped[i].z;
+            }
+            const sLo = Math.max(1, iStart - 3);
+            const sHi = Math.min(samples - 1, iEnd + 3);
+            for (let i = sLo; i <= sHi; i++) {
+                snapped[i].x = tmpX[i - 1] * 0.25 + tmpX[i] * 0.50 + tmpX[i + 1] * 0.25;
+                snapped[i].z = tmpZ[i - 1] * 0.25 + tmpZ[i] * 0.50 + tmpZ[i + 1] * 0.25;
+            }
+        }
+        for (let i = 0; i <= samples; i++) {
+            sampled[i].x = snapped[i].x;
+            sampled[i].z = snapped[i].z;
+        }
+    }
+
     const positions = new Float32Array((samples + 1) * 2 * 3);
+    const uvs = new Float32Array((samples + 1) * 2 * 2);
     const indices = [];
 
     for (let i = 0; i <= samples; i++) {
@@ -69,11 +243,19 @@ function createRiverRibbonMesh(lonLatPoints, widthStart, widthEnd, samples, mat,
         const nz = tx;
         const t = i / samples;
 
-        // Мягкое расширение устья перед впадением в Амурский лиман и плавное растворение на подводном кончике
+        // Плавное сужение к истоку (taperStart), мягкая воронка в устье (taperEnd) или слияние (taperEndMerge)
         let widthScale = 1.0;
-        if (taperEnd && t > 0.85) {
-            const u = (t - 0.85) / 0.15;
-            widthScale = 1.0 + Math.sin(u * Math.PI * 0.85) * 0.42 - Math.pow(u, 3) * 0.16;
+        if (taperStart && t < taperStartFrac) {
+            const u = t / taperStartFrac;
+            widthScale *= 0.12 + 0.88 * (u * u * (3.0 - 2.0 * u));
+        }
+        if (taperEnd && t > 0.82) {
+            const u = (t - 0.82) / 0.18;
+            widthScale *= 1.0 + Math.sin(u * Math.PI * 0.65) * 0.65;
+        }
+        if (taperEndMerge && t > 0.80) {
+            const u = (t - 0.80) / 0.20;
+            widthScale *= 1.0 - 0.78 * (u * u * (3.0 - 2.0 * u));
         }
         const halfW = (widthStart + (widthEnd - widthStart) * t) * 0.5 * widthScale;
 
@@ -82,36 +264,56 @@ function createRiverRibbonMesh(lonLatPoints, widthStart, widthEnd, samples, mat,
         const rx = p.x - nx * halfW;
         const rz = p.z - nz * halfW;
 
-        const rawMid = getAnyLandElevation(p.x, p.z);
-        const rawLeft = getAnyLandElevation(lx, lz);
-        const rawRight = getAnyLandElevation(rx, rz);
-        const maxRaw = Math.max(rawMid, rawLeft, rawRight);
+        const onBorder = hasBorderSnap && t >= borderFromT && t <= borderToT + 0.02;
+        const minFloor = onBorder ? CHINA_PLATEAU_TOP_Y : (taperEnd && t > 0.78 ? 0.05 : minFloorAll);
 
-        let baseH = Math.max(0.24, maxRaw) + 0.14;
+        const rawMid = onBorder ? getFarEastMeshElevation(p.x, p.z) : getAnyLandElevation(p.x, p.z);
+        const rawLeft = onBorder ? getFarEastMeshElevation(lx, lz) : getAnyLandElevation(lx, lz);
+        const rawRight = onBorder ? getFarEastMeshElevation(rx, rz) : getAnyLandElevation(rx, rz);
 
-        if (taperEnd && t > 0.84) {
-            // Пока хотя бы один берег ещё над сглаженным склоном суши (maxRaw > 0.04), река идёт НАД рельефом без разрыва;
-            // как только русло реально вышло в открытую воду Амурского лимана — мягко опускается к уровню моря
-            const inWaterBlend = maxRaw < 0.10 ? Math.min(1.0, (0.10 - maxRaw) / 0.42) : 0.0;
-            const endBlend = t > 0.94 ? ((t - 0.94) / 0.06) : 0.0;
-            const smoothWater = inWaterBlend * inWaterBlend * (3.0 - 2.0 * inWaterBlend);
-            const smoothEnd = endBlend * endBlend * (3.0 - 2.0 * endBlend);
-            const seaMix = Math.max(smoothWater, smoothEnd * 0.85);
-            const seaTargetY = 0.055 - smoothEnd * 0.085;
-            const landSafeY = Math.max(0.06, maxRaw + 0.10);
-            baseH = Math.max(
-                maxRaw > -0.04 ? landSafeY : -0.05,
-                baseH * (1.0 - seaMix) + seaTargetY * seaMix
-            );
+        // Высота левого и правого края считается индивидуально по рельефу под каждым краем —
+        // река плотно облегает землю и никогда не «левитирует» над склоном и не ныряет под Китай!
+        let hL = Math.max(minFloor, rawLeft) + yLift;
+        let hR = Math.max(minFloor, rawRight) + yLift;
+        const hMidNeed = Math.max(minFloor, rawMid) + yLift;
+        const avgLR = (hL + hR) * 0.5;
+        if (hMidNeed > avgLR) {
+            const bump = Math.min(0.18, hMidNeed - avgLR);
+            hL += bump;
+            hR += bump;
+        }
+
+        if (startTargetY !== null && t < startRampT) {
+            const u = t <= startHoldT ? 0.0 : (t - startHoldT) / Math.max(0.001, startRampT - startHoldT);
+            const sm = u * u * (3.0 - 2.0 * u);
+            hL = startTargetY * (1.0 - sm) + hL * sm;
+            hR = startTargetY * (1.0 - sm) + hR * sm;
+        }
+
+        if (taperEnd && t > 0.82) {
+            // Плавный выход устья к уровню моря без «ныряния» под береговой песок
+            const u = (t - 0.82) / 0.18;
+            const smoothU = u * u * (3.0 - 2.0 * u);
+            const seaY = 0.055;
+            const landL = Math.max(0.06, rawLeft + 0.04);
+            const landR = Math.max(0.06, rawRight + 0.04);
+            hL = Math.max(rawLeft > 0.0 ? (rawLeft + 0.035) : seaY, landL * (1.0 - smoothU) + seaY * smoothU);
+            hR = Math.max(rawRight > 0.0 ? (rawRight + 0.035) : seaY, landR * (1.0 - smoothU) + seaY * smoothU);
         }
 
         const vIdx = i * 6;
         positions[vIdx]     = lx;
-        positions[vIdx + 1] = baseH;
+        positions[vIdx + 1] = hL;
         positions[vIdx + 2] = lz;
         positions[vIdx + 3] = rx;
-        positions[vIdx + 4] = baseH;
+        positions[vIdx + 4] = hR;
         positions[vIdx + 5] = rz;
+
+        const uvIdx = i * 4;
+        uvs[uvIdx]     = 0.0;
+        uvs[uvIdx + 1] = t;
+        uvs[uvIdx + 2] = 1.0;
+        uvs[uvIdx + 3] = t;
 
         if (i < samples) {
             const a = i * 2;
@@ -124,10 +326,12 @@ function createRiverRibbonMesh(lonLatPoints, widthStart, widthEnd, samples, mat,
 
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
     geo.setIndex(indices);
     geo.computeVertexNormals();
     const mesh = new THREE.Mesh(geo, mat);
     mesh.receiveShadow = true;
+    mesh.userData.centerline = sampled;
     return mesh;
 }
 
@@ -158,8 +362,8 @@ function createSmoothLakeMesh(lonLatControlRing, waterMat, shoreMat, extraY) {
     const cz = sumZ / smoothPts.length;
     const centerH = Math.max(0.28, getAnyLandElevation(cx, cz));
     const avgH = elevSum / smoothPts.length;
-    // Ставим гладь озера ровно чуть выше локального рельефа, без вылета вверх
-    const lakeY = Math.max(centerH, avgH * 0.55 + elevMax * 0.45) + (extraY || 0.13);
+    // Ставим гладь озера ровно выше максимальной точки его берега, чтобы склон не «откусывал» восточный край
+    const lakeY = Math.max(centerH, elevMax) + (extraY || 0.15);
 
     // Мягкая береговая полоса вокруг озера (1.07x от центра)
     if (shoreMat) {
@@ -185,85 +389,254 @@ function createSmoothLakeMesh(lonLatControlRing, waterMat, shoreMat, extraY) {
     waterMesh.position.y = lakeY;
     waterMesh.receiveShadow = true;
     group.add(waterMesh);
+    group.userData.lakeY = lakeY;
     return group;
 }
 
 // 1) Главные реки Дальнего Востока (Амур, Уссури, Зея, Бурея) и гладкое озеро Ханка
 function buildFarEastRiversAndLakes() {
+    // Единая палитра воды рек в тон прибрежного мелководья океана (без резкого «голубого фломастера»)
     farEastAlive.waterMat = new THREE.MeshStandardMaterial({
-        color: 0x166494,
-        roughness: 0.28,
-        metalness: 0.18,
-        flatShading: true,
+        color: 0x165f8a,
+        roughness: 0.42,
+        metalness: 0.06,
+        flatShading: false,
         side: THREE.DoubleSide,
         polygonOffset: true,
         polygonOffsetFactor: -2,
         polygonOffsetUnits: -2
     });
 
+    // 1D чёрно-белая alphaMap по длине реки (v=0..1):
+    // последние 14% у Николаевска-на-Амуре плавно растворяются в цвет океана без прямоугольного обрубка!
+    const mouthCanvas = document.createElement('canvas');
+    mouthCanvas.width = 4;
+    mouthCanvas.height = 128;
+    const mCtx = mouthCanvas.getContext('2d');
+    const mGrad = mCtx.createLinearGradient(0, 128, 0, 0);
+    mGrad.addColorStop(0.00, 'rgb(255, 255, 255)');
+    mGrad.addColorStop(0.86, 'rgb(255, 255, 255)');
+    mGrad.addColorStop(0.94, 'rgb(130, 130, 130)');
+    mGrad.addColorStop(1.00, 'rgb(0, 0, 0)');
+    mCtx.fillStyle = mGrad;
+    mCtx.fillRect(0, 0, 4, 128);
+    const mouthAlphaTex = new THREE.CanvasTexture(mouthCanvas);
+    mouthAlphaTex.needsUpdate = true;
+
+    // Поперечная текстура для рек (u=0..1): зима днём — нежно-голубая, зима ночью — белый лёд с синим ободком по берегам
+    const riverCanvas = document.createElement('canvas');
+    riverCanvas.width = 128;
+    riverCanvas.height = 4;
+    farEastAlive.riverCanvas = riverCanvas;
+    farEastAlive.riverCtx = riverCanvas.getContext('2d');
+    const riverTex = new THREE.CanvasTexture(riverCanvas);
+    riverTex.wrapS = THREE.ClampToEdgeWrapping;
+    riverTex.wrapT = THREE.ClampToEdgeWrapping;
+    riverTex.magFilter = THREE.LinearFilter;
+    riverTex.minFilter = THREE.LinearFilter;
+    farEastAlive.riverTex = riverTex;
+    farEastAlive.riverLastKey = '';
+    updateFarEastRiverTexture(isWinterMode ? 1.0 : 0.0, typeof nightMix === 'number' ? nightMix : 0.0, true);
+
+    farEastAlive.riverMat = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        map: riverTex,
+        emissive: 0xffffff,
+        emissiveMap: riverTex,
+        emissiveIntensity: 0.0,
+        roughness: 0.42,
+        metalness: 0.06,
+        flatShading: false,
+        side: THREE.DoubleSide,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2
+    });
+
+    const amurMouthMat = farEastAlive.riverMat.clone();
+    amurMouthMat.alphaMap = mouthAlphaTex;
+    amurMouthMat.transparent = true;
+    amurMouthMat.depthWrite = false;
+    farEastAlive.amurMouthMat = amurMouthMat;
+
     farEastAlive.shoreRimMat = new THREE.MeshStandardMaterial({
-        color: 0x3f6b58,
+        color: 0x5c8568,
         roughness: 0.88,
         metalness: 0.02,
-        flatShading: true,
+        flatShading: false,
         polygonOffset: true,
         polygonOffsetFactor: -1,
         polygonOffsetUnits: -1
     });
 
-    // Река Амур: верхнее течение (1-в-1 вдоль белой границы региона) -> Хабаровск -> Комсомольск -> Николаевск -> аккуратный выход в устье (не доходит до Сахалина!)
-    const AMUR_BORDER = (typeof FAR_EAST_AMUR_BORDER_LONLAT !== 'undefined')
-        ? FAR_EAST_AMUR_BORDER_LONLAT
-        : [
-            [124.34, 53.40], [125.24, 52.92], [126.34, 52.12], [126.98, 51.12],
-            [127.62, 50.32], [128.86, 49.54], [130.05, 48.94], [130.95, 48.22],
-            [131.92, 47.88], [133.14, 47.82], [134.08, 48.14], [134.72, 48.28]
-        ];
-    const AMUR_LONLAT = AMUR_BORDER.concat([
-        [134.86, 48.72], [135.28, 49.18], [135.94, 49.88], [136.70, 50.68],
-        [137.74, 51.52], [138.86, 52.22], [139.84, 52.78], [140.55, 53.10],
-        [140.82, 53.12], [141.02, 53.11]
-    ]);
-    farEastAlive.group.add(createRiverRibbonMesh(AMUR_LONLAT, 2.20, 2.65, 220, farEastAlive.waterMat, { taperEnd: true }));
+    // Вспомогательная функция поиска ближайшей точки на уже привязанной осевой Амура (для безупречного стыка притоков)
+    function findNearestOnLine(pts, targetX, targetZ) {
+        let best = pts[0];
+        let bestD2 = Infinity;
+        for (let i = 0; i < pts.length; i++) {
+            const dx = pts[i].x - targetX;
+            const dz = pts[i].z - targetZ;
+            const d2 = dx * dx + dz * dz;
+            if (d2 < bestD2) {
+                bestD2 = d2;
+                best = pts[i];
+            }
+        }
+        return best;
+    }
 
-    // Река Уссури: строго вдоль белой границы от оз. Ханка до слияния с Амуром у Хабаровска (аккуратно перекрывает стык с Китаем!)
-    const USSURI_BORDER = (typeof FAR_EAST_USSURI_BORDER_LONLAT !== 'undefined')
-        ? FAR_EAST_USSURI_BORDER_LONLAT
-        : [
-            [132.68, 45.14], [133.36, 45.38], [133.72, 46.00],
-            [133.96, 46.74], [134.38, 47.56], [134.72, 48.28]
-        ];
-    const USSURI_LONLAT = [[132.48, 45.02]].concat(USSURI_BORDER, [[134.86, 48.72]]);
-    farEastAlive.group.add(createRiverRibbonMesh(USSURI_LONLAT, 1.72, 2.05, 110, farEastAlive.waterMat));
-
-    // Плавный узел слияния Амура и Уссури у Хабаровска (закрывает острый угол без треугольной дырки)
-    const [confX, confZ] = lonLatToXZ(134.68, 48.26);
-    const confH = Math.max(0.24, getAnyLandElevation(confX, confZ)) + 0.14;
-    const confluenceDisc = new THREE.Mesh(new THREE.CircleGeometry(1.55, 18), farEastAlive.waterMat);
-    confluenceDisc.rotation.x = -Math.PI / 2;
-    confluenceDisc.position.set(confX, confH, confZ);
-    farEastAlive.group.add(confluenceDisc);
-
-    // Река Зея (заканчивается строго в русле Амура у Благовещенска, не выходя в Китай!)
-    const ZEYA_LONLAT = [
-        [127.70, 54.42], [128.18, 53.72], [128.12, 52.78], [128.00, 51.82],
-        [127.84, 50.92], [127.66, 50.36]
-    ];
-    farEastAlive.group.add(createRiverRibbonMesh(ZEYA_LONLAT, 0.72, 1.15, 48, farEastAlive.waterMat));
-
-    // Река Бурея (заканчивается строго в русле Амура, не выходя в Китай!)
-    const BUREYA_LONLAT = [
-        [131.55, 51.38], [130.92, 50.72], [130.25, 50.06], [129.68, 49.46], [129.46, 49.24]
-    ];
-    farEastAlive.group.add(createRiverRibbonMesh(BUREYA_LONLAT, 0.60, 0.96, 40, farEastAlive.waterMat));
-
-    // Озеро Ханка: плотно примыкает к западной границе [131.95, 44.92] -> [132.55, 45.10] и истоку Уссури без щели
+    // Озеро Ханка строим первым, чтобы точно знать высоту его глади (khankaY) для бесшовного стыка с Уссури
     const KHANKA_SMOOTH_LONLAT = [
         [132.14, 45.28], [132.46, 45.32], [132.64, 45.20], [132.72, 45.06],
         [132.76, 44.90], [132.74, 44.74], [132.60, 44.60], [132.38, 44.56],
         [132.14, 44.62], [131.98, 44.78], [131.92, 44.94], [131.98, 45.12]
     ];
-    farEastAlive.group.add(createSmoothLakeMesh(KHANKA_SMOOTH_LONLAT, farEastAlive.waterMat, farEastAlive.shoreRimMat, 0.14));
+    const khankaGroup = createSmoothLakeMesh(KHANKA_SMOOTH_LONLAT, farEastAlive.waterMat, farEastAlive.shoreRimMat, 0.16);
+    farEastAlive.group.add(khankaGroup);
+    const khankaY = khankaGroup.userData.lakeY || 0.56;
+
+    // Находим точную самую северную вершину (min Z) серого клина Китая у Хабаровска,
+    // чтобы Амур и Уссури сошлись РОВНО в вершине этого клина без разрывов и без серых зазоров!
+    const [tipSeedX, tipSeedZ] = lonLatToXZ(134.50, 48.10);
+    let apexX = tipSeedX, apexZ = tipSeedZ;
+    let bestApexZ = Infinity;
+    for (let sx = -4.2; sx <= 4.2; sx += 0.10) {
+        for (let sz = -4.2; sz <= 4.2; sz += 0.10) {
+            const px = tipSeedX + sx;
+            const pz = tipSeedZ + sz;
+            if (getFarEastMeshElevation(px, pz) <= CHINA_PLATEAU_TOP_Y + 0.01) {
+                if (pz < bestApexZ) {
+                    bestApexZ = pz;
+                    apexX = px;
+                    apexZ = pz;
+                }
+            }
+        }
+    }
+
+    // Река Амур: верхнее течение (строго по границе РФ/КНР y=0.28 до самой вершины клина) -> Амурский мост -> лиман
+    const amurWorldPts = [
+        [124.20, 53.35], [125.10, 52.85], [126.20, 52.05], [126.85, 51.05],
+        [127.50, 50.24], [128.75, 49.45], [129.95, 48.85], [130.85, 48.12],
+        [131.85, 47.78], [133.10, 47.72], [133.98, 47.96]
+    ].map(([lon, lat]) => {
+        const [x, z] = lonLatToXZ(lon, lat);
+        return new THREE.Vector3(x, 0, z);
+    });
+    // Точная вершина клина границы у Хабаровска + плавный выход к Амурскому мосту
+    amurWorldPts.push(new THREE.Vector3(apexX, 0, apexZ));
+    [
+        [134.78, 48.48], [134.86, 48.72],
+        [135.42, 49.24], [135.86, 49.84], [136.78, 50.56],
+        [137.48, 51.34], [138.68, 52.08], [139.62, 52.68], [140.48, 53.06],
+        [140.95, 53.14], [141.38, 53.10]
+    ].forEach(([lon, lat]) => {
+        const [x, z] = lonLatToXZ(lon, lat);
+        amurWorldPts.push(new THREE.Vector3(x, 0, z));
+    });
+
+    const amurMesh = createRiverRibbonMesh(amurWorldPts, 2.20, 2.55, 260, amurMouthMat, {
+        isWorldPoints: true,
+        taperStart: true,
+        taperStartFrac: 0.08,
+        taperEnd: true,
+        minFloor: CHINA_PLATEAU_TOP_Y,
+        borderFromT: 0.0,
+        borderToT: 0.56,
+        borderFadePts: 6,
+        yLift: 0.038
+    });
+    farEastAlive.group.add(amurMesh);
+    const amurCenter = amurMesh.userData.centerline;
+
+    // Находим восточное «плечо» серого клина чуть южнее вершины (максимальный X на z = apexZ + 1.4),
+    // чтобы Уссури шла строго по правому краю клина и не заворачивала влево в Китай!
+    let eastShoulderX = apexX;
+    const eastShoulderZ = apexZ + 1.4;
+    for (let sx = -1.0; sx <= 5.0; sx += 0.08) {
+        const px = apexX + sx;
+        if (getFarEastMeshElevation(px, eastShoulderZ) <= CHINA_PLATEAU_TOP_Y + 0.01) {
+            eastShoulderX = px;
+        }
+    }
+
+    // Точки плавного Y-слияния Уссури с осевой линией Амура ровно от вершины клина к Амурскому мосту
+    const [confB_X, confB_Z] = lonLatToXZ(134.74, 48.44);
+    const amurJoinApex = findNearestOnLine(amurCenter, apexX + 0.45, apexZ - 0.15);
+    const amurJoinB = findNearestOnLine(amurCenter, confB_X, confB_Z);
+
+    // Река Уссури: начинается ВНУТРИ синей глади оз. Ханка (выше shoreRim, чуть ниже воды озера),
+    // идёт строго по восточному берегу клина (borderSign: 1) до самой вершины и плавно вливается в Амур!
+    const ussuriCtrlLonLat = [
+        [132.48, 45.04], [132.74, 45.14], [133.04, 45.28], [133.32, 45.52],
+        [133.58, 45.98], [133.82, 46.72], [134.22, 47.55]
+    ];
+    const ussuriWorldPts = ussuriCtrlLonLat.map(([lon, lat]) => {
+        const [x, z] = lonLatToXZ(lon, lat);
+        return new THREE.Vector3(x, 0, z);
+    });
+    ussuriWorldPts.push(new THREE.Vector3(eastShoulderX, 0, eastShoulderZ));
+    ussuriWorldPts.push(new THREE.Vector3(amurJoinApex.x, 0, amurJoinApex.z));
+    ussuriWorldPts.push(new THREE.Vector3(amurJoinB.x, 0, amurJoinB.z));
+
+    const ussuriMesh = createRiverRibbonMesh(ussuriWorldPts, 1.78, 2.10, 180, farEastAlive.riverMat, {
+        isWorldPoints: true,
+        taperEndMerge: true,
+        minFloor: CHINA_PLATEAU_TOP_Y,
+        startTargetY: khankaY - 0.004,
+        startHoldT: 0.05,
+        startRampT: 0.14,
+        borderFromT: 0.05,
+        borderToT: 0.90,
+        borderFadePts: 4,
+        borderSign: 1,
+        yLift: 0.022
+    });
+    farEastAlive.group.add(ussuriMesh);
+
+    // Река Зея: последняя точка привязана строго к осевой Амура (не торчит в Китай!)
+    const zeyaCtrl = [
+        [127.45, 54.48], [128.32, 53.88], [127.78, 53.18], [128.42, 52.45],
+        [127.86, 51.72], [128.18, 51.05], [127.76, 50.56]
+    ].map(([lon, lat]) => {
+        const [x, z] = lonLatToXZ(lon, lat);
+        return new THREE.Vector3(x, 0, z);
+    });
+    const [zeyaMouthX, zeyaMouthZ] = lonLatToXZ(127.55, 50.24);
+    const zeyaSnap = findNearestOnLine(amurCenter, zeyaMouthX, zeyaMouthZ);
+    zeyaCtrl.push(new THREE.Vector3(zeyaSnap.x, 0, zeyaSnap.z));
+    const zeyaMesh = createRiverRibbonMesh(zeyaCtrl, 0.72, 1.12, 72, farEastAlive.riverMat, {
+        isWorldPoints: true,
+        taperStart: true,
+        yLift: 0.024
+    });
+    farEastAlive.group.add(zeyaMesh);
+
+    // Река Бурея: последняя точка привязана строго к осевой Амура (убран синий хвостик, торчащий в Китай!)
+    const bureyaCtrl = [
+        [131.82, 51.52], [131.18, 51.12], [131.26, 50.56], [130.48, 50.16],
+        [130.12, 49.68], [129.82, 49.30]
+    ].map(([lon, lat]) => {
+        const [x, z] = lonLatToXZ(lon, lat);
+        return new THREE.Vector3(x, 0, z);
+    });
+    const [bureyaMouthX, bureyaMouthZ] = lonLatToXZ(129.55, 49.05);
+    const bureyaSnap = findNearestOnLine(amurCenter, bureyaMouthX, bureyaMouthZ);
+    bureyaCtrl.push(new THREE.Vector3(bureyaSnap.x, 0, bureyaSnap.z));
+    const bureyaMesh = createRiverRibbonMesh(bureyaCtrl, 0.58, 0.94, 60, farEastAlive.riverMat, {
+        isWorldPoints: true,
+        taperStart: true,
+        yLift: 0.024
+    });
+    farEastAlive.group.add(bureyaMesh);
+
+    // Сохраняем точные осевые линии рек для buildFarEastTaiga() — ни одна ёлка не вырастет в воде!
+    window.farEastRiverPolylines = [
+        { pts: amurCenter, pad: 2.35 },
+        { pts: ussuriMesh.userData.centerline, pad: 2.05 },
+        { pts: zeyaMesh.userData.centerline, pad: 1.35 },
+        { pts: bureyaMesh.userData.centerline, pad: 1.25 }
+    ];
 }
 
 // Построение миниатюрного низкополигонального острова Русский (на южном конце Русского моста)
@@ -611,17 +984,14 @@ function buildVaninoKholmskFerry() {
     });
     farEastAlive.ferryCurve = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
 
-    // Пунктирная морская линия переправы
-    const lineGeo = new THREE.BufferGeometry().setFromPoints(farEastAlive.ferryCurve.getPoints(42));
-    const lineMat = new THREE.LineDashedMaterial({
+    // Плавная пунктирная морская линия переправы с мягким затуханием к берегам
+    const ferryLine = createSmoothDashedLine(farEastAlive.ferryCurve.getPoints(96), {
         color: 0x38bdf8,
-        dashSize: 1.4,
-        gapSize: 1.1,
-        transparent: true,
-        opacity: 0.50
+        dashSize: 1.5,
+        gapSize: 1.25,
+        opacity: 0.46,
+        fadeFrac: 0.16
     });
-    const ferryLine = new THREE.Line(lineGeo, lineMat);
-    ferryLine.computeLineDistances();
     farEastAlive.group.add(ferryLine);
 
     // Обтекаемый корпус парома «Сахалин» (ExtrudeGeometry, ориентирован носом по +Z)
@@ -690,13 +1060,6 @@ function buildFarEastAirRoutes() {
 
     const planeMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, emissive: 0x38bdf8, emissiveIntensity: 0.22, roughness: 0.35, flatShading: true });
     const tailMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.4, flatShading: true });
-    const arcMat = new THREE.LineDashedMaterial({
-        color: 0x7dd3fc,
-        dashSize: 2.2,
-        gapSize: 2.4,
-        transparent: true,
-        opacity: 0.36
-    });
 
     routes.forEach((rt, idx) => {
         const [x1, z1] = lonLatToXZ(rt.from[0], rt.from[1]);
@@ -712,8 +1075,13 @@ function buildFarEastAirRoutes() {
             new THREE.Vector3(x2, y2, z2)
         );
 
-        const arcLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints(curve.getPoints(36)), arcMat);
-        arcLine.computeLineDistances();
+        const arcLine = createSmoothDashedLine(curve.getPoints(96), {
+            color: 0x7dd3fc,
+            dashSize: 2.0,
+            gapSize: 2.2,
+            opacity: 0.38,
+            fadeFrac: 0.18
+        });
         farEastAlive.group.add(arcLine);
 
         // Миниатюрный 3D-самолёт (смотрит вдоль +Z для удобного lookAt)

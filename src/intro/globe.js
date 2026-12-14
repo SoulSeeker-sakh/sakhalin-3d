@@ -20,6 +20,16 @@ const globeIntro = {
     starField: null,
     sakhguRingMesh: null,
     sakhguCoreMesh: null,
+    sakhguRingUnderlay: null,
+    sakhguCoreUnderlay: null,
+    ringLangBlend: 1.0,
+    coreLangBlend: 1.0,
+    coreLangDelay: 0.0,
+    emblemLangLite: false,
+    ringTexRu: null,
+    ringTexEn: null,
+    coreTexRu: null,
+    coreTexEn: null,
     emblemElapsed: 0,
     coreAlpha: 0,
     coreTouched: false,
@@ -170,13 +180,13 @@ const GLOBE_HD_LANDMASSES = [
             [-34.0, 83.4], [-52.0, 82.0], [-69.0, 77.5], [-56.0, 72.0], [-52.5, 65.0]
         ]
     },
-    // Антарктида
+    // Антарктида (края выведены за ±180° и -90°, чтобы на антимеридиане и южном полюсе не было шва от stroke/blur!)
     {
         kind: 'ice',
         poly: [
-            [-180, -72], [-150, -75], [-120, -73], [-90, -72], [-62, -64], [-55, -67],
+            [-186, -72], [-180, -72], [-150, -75], [-120, -73], [-90, -72], [-62, -64], [-55, -67],
             [-30, -73], [0, -70], [35, -69], [70, -68], [105, -66], [140, -67],
-            [170, -72], [180, -72], [180, -90], [-180, -90]
+            [170, -72], [180, -72], [186, -72], [186, -92], [-186, -92]
         ]
     },
     // о. Сахалин (узнаваемый вытянутый силуэт с заливами Терпения и Анива)
@@ -443,16 +453,19 @@ function buildHdEarthTextures() {
         : 8;
 
     const colorTex = new THREE.CanvasTexture(colorCanvas);
+    colorTex.wrapS = THREE.RepeatWrapping;
     colorTex.anisotropy = maxAniso;
     colorTex.minFilter = THREE.LinearMipmapLinearFilter;
     colorTex.magFilter = THREE.LinearFilter;
 
     const bumpTex = new THREE.CanvasTexture(heightCanvas);
+    bumpTex.wrapS = THREE.RepeatWrapping;
     bumpTex.anisotropy = maxAniso;
     bumpTex.minFilter = THREE.LinearMipmapLinearFilter;
     bumpTex.magFilter = THREE.LinearFilter;
 
     const roughTex = new THREE.CanvasTexture(roughCanvas);
+    roughTex.wrapS = THREE.RepeatWrapping;
     roughTex.anisotropy = maxAniso;
     roughTex.minFilter = THREE.LinearMipmapLinearFilter;
     roughTex.magFilter = THREE.LinearFilter;
@@ -467,6 +480,235 @@ function computeTargetAnglesForSakhalin() {
     const horiz = Math.hypot(s.x, s.z);
     const rotX = Math.atan2(s.y, horiz) * 0.86;
     return { rotY, rotX };
+}
+
+function buildSakhguRingEnTexture(maxAniso) {
+    const size = 2048;
+    const cx = size / 2;
+    const cy = size / 2;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+
+    // Полупрозрачное синее кольцо 1-в-1 с оригиналом (r = 708..914, rgba(16, 44, 101, 156/255))
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, 914, 0, Math.PI * 2, false);
+    ctx.arc(cx, cy, 708, 0, Math.PI * 2, true);
+    ctx.fillStyle = 'rgba(16, 44, 101, 0.612)';
+    ctx.fill('evenodd');
+
+    // Внешний и внутренний белые ободки (r = 914..936 и r = 686..708)
+    ctx.strokeStyle = 'rgb(248, 251, 255)';
+    ctx.lineWidth = 22;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 925, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(cx, cy, 697, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Вспомогательная отрисовка текста по круговой дуге
+    function drawArcText(text, radius, fontSpec, letterGap, isBottom) {
+        ctx.font = fontSpec;
+        ctx.fillStyle = '#ffffff';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        const chars = Array.from(text);
+        const widths = chars.map(ch => ctx.measureText(ch).width + letterGap);
+        const totalWidth = widths.reduce((acc, w) => acc + w, 0) - letterGap;
+        const totalAngle = totalWidth / radius;
+        let cursorAngle = isBottom
+            ? (Math.PI / 2 + totalAngle / 2)
+            : (-Math.PI / 2 - totalAngle / 2);
+
+        for (let i = 0; i < chars.length; i++) {
+            const halfAng = (widths[i] - letterGap) * 0.5 / radius;
+            const stepAng = widths[i] / radius;
+            const charAngle = isBottom ? (cursorAngle - halfAng) : (cursorAngle + halfAng);
+            ctx.save();
+            ctx.translate(cx, cy);
+            if (isBottom) {
+                ctx.rotate(charAngle - Math.PI / 2);
+                ctx.fillText(chars[i], 0, radius);
+            } else {
+                ctx.rotate(charAngle + Math.PI / 2);
+                ctx.fillText(chars[i], 0, -radius);
+            }
+            ctx.restore();
+            cursorAngle = isBottom ? (cursorAngle - stepAng) : (cursorAngle + stepAng);
+        }
+    }
+
+    drawArcText('SAKHALIN STATE UNIVERSITY', 811, '600 118px Georgia, "Times New Roman", serif', 32, false);
+    drawArcText('SakhSU', 814, '600 128px Georgia, "Times New Roman", serif', 16, true);
+    ctx.restore();
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.anisotropy = maxAniso || 8;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.needsUpdate = true;
+    return tex;
+}
+
+function buildSakhguCoreEnTexture(maxAniso) {
+    const size = 1024;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.anisotropy = maxAniso || 8;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+
+    function pointInPoly2D(px, py, poly) {
+        let inside = false;
+        for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+            const xi = poly[i][0], yi = poly[i][1];
+            const xj = poly[j][0], yj = poly[j][1];
+            if (((yi > py) !== (yj > py)) && (px < ((xj - xi) * (py - yi)) / ((yj - yi) || 1e-9) + xi)) {
+                inside = !inside;
+            }
+        }
+        return inside;
+    }
+
+    const img = new Image();
+    img.onload = () => {
+        ctx.clearRect(0, 0, size, size);
+        ctx.drawImage(img, 0, 0, size, size);
+
+        // Бесшовная попиксельная очистка русского текста строго внутри синих лент (0 артефактов, белые рамки нетронуты!)
+        const imgData = ctx.getImageData(0, 0, size, size);
+        const data = imgData.data;
+        const cleanZones = [
+            { x0: 122, x1: 342, y0: 526, y1: 690, poly: [[124, 532], [336, 570], [312, 686], [126, 650]] },
+            { x0: 330, x1: 692, y0: 724, y1: 876, poly: [[334, 728], [420, 743], [512, 749], [600, 743], [688, 728], [688, 860], [512, 872], [334, 860]] },
+            { x0: 652, x1: 904, y0: 526, y1: 692, poly: [[656, 596], [678, 566], [900, 528], [900, 646], [708, 688], [658, 648]] }
+        ];
+        for (let z = 0; z < cleanZones.length; z++) {
+            const box = cleanZones[z];
+            for (let y = box.y0; y <= box.y1; y++) {
+                for (let x = box.x0; x <= box.x1; x++) {
+                    if (!pointInPoly2D(x, y, box.poly)) continue;
+                    const idx = (y * size + x) * 4;
+                    data[idx] = 26;
+                    data[idx + 1] = 62;
+                    data[idx + 2] = 132;
+                    data[idx + 3] = 117;
+                }
+            }
+        }
+        ctx.putImageData(imgData, 0, 0);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        // Левая лента: 1949 / Teachers' Institute
+        ctx.save();
+        ctx.translate(226, 608);
+        ctx.rotate((13.0 * Math.PI) / 180);
+        ctx.font = '600 34px Georgia, "Times New Roman", serif';
+        ctx.fillText('1949', 0, -32);
+        ctx.font = '500 25px Georgia, "Times New Roman", serif';
+        ctx.fillText("Teachers'", 0, 5);
+        ctx.fillText('Institute', 0, 35);
+        ctx.restore();
+
+        // Правая лента: 1954 / Pedagogical Institute
+        ctx.save();
+        ctx.translate(788, 608);
+        ctx.rotate((-13.0 * Math.PI) / 180);
+        ctx.font = '600 34px Georgia, "Times New Roman", serif';
+        ctx.fillText('1954', 0, -32);
+        ctx.font = '500 25px Georgia, "Times New Roman", serif';
+        ctx.fillText('Pedagogical', 0, 5);
+        ctx.fillText('Institute', 0, 35);
+        ctx.restore();
+
+        // Центральная лента: 1998 / University
+        ctx.font = '600 48px Georgia, "Times New Roman", serif';
+        ctx.fillText('1998', 512, 780);
+        ctx.font = '600 46px Georgia, "Times New Roman", serif';
+        ctx.fillText('University', 512, 832);
+
+        tex.needsUpdate = true;
+        updateGlobeEmblemLanguage();
+    };
+    img.src = window.SAKHGU_CORE_DATA_URI;
+    return tex;
+}
+
+function updateGlobeEmblemLanguage() {
+    const en = (typeof isEn === 'function' && isEn());
+    const maxAnisoEmblem = (globeIntro.renderer && globeIntro.renderer.capabilities)
+        ? Math.min(16, globeIntro.renderer.capabilities.getMaxAnisotropy())
+        : 8;
+    const isLowGfx = (typeof graphicsQualityMode !== 'undefined' && graphicsQualityMode === 'low');
+    const reducedMotion = Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    const useCrossfade = Boolean(globeIntro.bootReady && !reducedMotion);
+    globeIntro.emblemLangLite = isLowGfx;
+    if (en) {
+        if (!globeIntro.ringTexEn && typeof buildSakhguRingEnTexture === 'function') {
+            globeIntro.ringTexEn = buildSakhguRingEnTexture(maxAnisoEmblem);
+        }
+        if (!globeIntro.coreTexEn && typeof buildSakhguCoreEnTexture === 'function') {
+            globeIntro.coreTexEn = buildSakhguCoreEnTexture(maxAnisoEmblem);
+        }
+    }
+    if (globeIntro.sakhguRingMesh && globeIntro.sakhguRingMesh.material) {
+        const prevRing = globeIntro.sakhguRingMesh.material.map;
+        const nextRing = en ? (globeIntro.ringTexEn || globeIntro.ringTexRu) : globeIntro.ringTexRu;
+        if (nextRing && prevRing !== nextRing) {
+            if (useCrossfade && prevRing && globeIntro.scene) {
+                if (!globeIntro.sakhguRingUnderlay) {
+                    const uMat = new THREE.MeshBasicMaterial({ map: prevRing, transparent: true, opacity: 0, depthTest: false, depthWrite: false });
+                    const uMesh = new THREE.Mesh(globeIntro.sakhguRingMesh.geometry, uMat);
+                    uMesh.renderOrder = 19;
+                    globeIntro.scene.add(uMesh);
+                    globeIntro.sakhguRingUnderlay = uMesh;
+                } else {
+                    globeIntro.sakhguRingUnderlay.material.map = prevRing;
+                    globeIntro.sakhguRingUnderlay.material.needsUpdate = true;
+                }
+                globeIntro.ringLangBlend = 0.0;
+            } else {
+                globeIntro.ringLangBlend = 1.0;
+            }
+            globeIntro.sakhguRingMesh.material.map = nextRing;
+            globeIntro.sakhguRingMesh.material.needsUpdate = true;
+        }
+    }
+    if (globeIntro.sakhguCoreMesh && globeIntro.sakhguCoreMesh.material) {
+        const prevCore = globeIntro.sakhguCoreMesh.material.map;
+        const nextCore = en ? (globeIntro.coreTexEn || globeIntro.coreTexRu) : globeIntro.coreTexRu;
+        if (nextCore && prevCore !== nextCore) {
+            if (useCrossfade && prevCore && globeIntro.scene) {
+                if (!globeIntro.sakhguCoreUnderlay) {
+                    const uMat = new THREE.MeshBasicMaterial({ map: prevCore, transparent: true, opacity: 0, depthTest: false, depthWrite: false });
+                    const uMesh = new THREE.Mesh(globeIntro.sakhguCoreMesh.geometry, uMat);
+                    uMesh.renderOrder = 24;
+                    globeIntro.scene.add(uMesh);
+                    globeIntro.sakhguCoreUnderlay = uMesh;
+                } else {
+                    globeIntro.sakhguCoreUnderlay.material.map = prevCore;
+                    globeIntro.sakhguCoreUnderlay.material.needsUpdate = true;
+                }
+                globeIntro.coreLangBlend = 0.0;
+                globeIntro.coreLangDelay = isLowGfx ? 0.0 : 0.065;
+            } else {
+                globeIntro.coreLangBlend = 1.0;
+                globeIntro.coreLangDelay = 0.0;
+            }
+            globeIntro.sakhguCoreMesh.material.map = nextCore;
+            globeIntro.sakhguCoreMesh.material.needsUpdate = true;
+        }
+    }
 }
 
 function initGlobeIntro() {
@@ -681,21 +923,33 @@ function initGlobeIntro() {
     //      плане, затем плавно углубляется в планету и растворяется!)
     // =========================================================================
     globeIntro.emblemElapsed = 0;
+    globeIntro.bootReady = false;
+    globeIntro._emblemTexLoaded = 0;
+    globeIntro._emblemTexExpected = 0;
+    const onEmblemTexLoaded = () => {
+        globeIntro._emblemTexLoaded += 1;
+        if (globeIntro._emblemTexLoaded >= globeIntro._emblemTexExpected) {
+            finalizeAtlasPreloader();
+        }
+    };
     if (typeof window.SAKHGU_RING_DATA_URI === 'string' && typeof window.SAKHGU_CORE_DATA_URI === 'string') {
+        globeIntro._emblemTexExpected = 2;
         const texLoader = new THREE.TextureLoader();
         const maxAnisoEmblem = (globeIntro.renderer && globeIntro.renderer.capabilities)
             ? Math.min(16, globeIntro.renderer.capabilities.getMaxAnisotropy())
             : 8;
 
-        const ringTex = texLoader.load(window.SAKHGU_RING_DATA_URI);
-        ringTex.anisotropy = maxAnisoEmblem;
-        ringTex.minFilter = THREE.LinearMipmapLinearFilter;
-        ringTex.magFilter = THREE.LinearFilter;
+        const ringTexRu = texLoader.load(window.SAKHGU_RING_DATA_URI, onEmblemTexLoaded, undefined, onEmblemTexLoaded);
+        ringTexRu.anisotropy = maxAnisoEmblem;
+        ringTexRu.minFilter = THREE.LinearMipmapLinearFilter;
+        ringTexRu.magFilter = THREE.LinearFilter;
+        globeIntro.ringTexRu = ringTexRu;
+        globeIntro.ringTexEn = null;
 
         // Внутренний белый круг текстуры (191/280) точно обнимает Землю (R = 10.85)
         const ringPlaneSize = 31.82;
         const ringMat = new THREE.MeshBasicMaterial({
-            map: ringTex,
+            map: ringTexRu,
             transparent: true,
             opacity: 0.0,
             depthTest: false,
@@ -707,14 +961,16 @@ function initGlobeIntro() {
         globeIntro.scene.add(ringMesh);
         globeIntro.sakhguRingMesh = ringMesh;
 
-        const coreTex = texLoader.load(window.SAKHGU_CORE_DATA_URI);
-        coreTex.anisotropy = maxAnisoEmblem;
-        coreTex.minFilter = THREE.LinearMipmapLinearFilter;
-        coreTex.magFilter = THREE.LinearFilter;
+        const coreTexRu = texLoader.load(window.SAKHGU_CORE_DATA_URI, onEmblemTexLoaded, undefined, onEmblemTexLoaded);
+        coreTexRu.anisotropy = maxAnisoEmblem;
+        coreTexRu.minFilter = THREE.LinearMipmapLinearFilter;
+        coreTexRu.magFilter = THREE.LinearFilter;
+        globeIntro.coreTexRu = coreTexRu;
+        globeIntro.coreTexEn = null;
 
         const coreBaseSize = 22.84;
         const coreMat = new THREE.MeshBasicMaterial({
-            map: coreTex,
+            map: coreTexRu,
             transparent: true,
             opacity: 0.0,
             depthTest: false,
@@ -725,6 +981,17 @@ function initGlobeIntro() {
         coreMesh.renderOrder = 25;
         globeIntro.scene.add(coreMesh);
         globeIntro.sakhguCoreMesh = coreMesh;
+        updateGlobeEmblemLanguage();
+
+        // Фоновый прогрев EN-текстур эмблемы, чтобы самое первое переключение RU → EN было идеально плавным
+        setTimeout(() => {
+            if (!globeIntro.ringTexEn && typeof buildSakhguRingEnTexture === 'function') {
+                globeIntro.ringTexEn = buildSakhguRingEnTexture(maxAnisoEmblem);
+            }
+            if (!globeIntro.coreTexEn && typeof buildSakhguCoreEnTexture === 'function') {
+                globeIntro.coreTexEn = buildSakhguCoreEnTexture(maxAnisoEmblem);
+            }
+        }, 450);
     }
 
     // Стартовый ракурс: Дальний Восток и Сахалин красиво видны на лицевой стороне
@@ -890,20 +1157,41 @@ function initGlobeIntro() {
         btn.addEventListener('click', () => applyPlatformMode(btn.dataset.platform, true));
     });
 
+    const syncGlobeAccentTheme = (projKey) => {
+        const key = (projKey === 'sakhalin1' || projKey === 'sakhalin3' || projKey === 'shv') ? projKey : 'sakhalin2';
+        const palette = {
+            sakhalin2: { accent: '#10b981', border: 'rgba(52, 211, 153, 0.48)' },
+            sakhalin1: { accent: '#f97316', border: 'rgba(251, 146, 60, 0.50)' },
+            sakhalin3: { accent: '#38bdf8', border: 'rgba(56, 189, 248, 0.50)' },
+            shv:       { accent: '#ef4444', border: 'rgba(248, 113, 113, 0.50)' }
+        }[key];
+        const overlayEl = document.getElementById('globe-intro-overlay');
+        if (overlayEl && palette) {
+            overlayEl.style.setProperty('--globe-accent', palette.accent);
+            overlayEl.style.setProperty('--globe-accent-border', palette.border);
+        }
+    };
+    window._syncGlobeAccentTheme = syncGlobeAccentTheme;
+    syncGlobeAccentTheme(introStartProject);
+
     document.querySelectorAll('.globe-proj-btn').forEach(btn => {
         btn.addEventListener('click', () => {
             const p = btn.dataset.startProj;
             introStartProject = (p === 'sakhalin1' || p === 'sakhalin3' || p === 'shv') ? p : 'sakhalin2';
+            syncGlobeAccentTheme(introStartProject);
             const clsMap = { sakhalin2: 'active-s2', sakhalin1: 'active-s1', sakhalin3: 'active-s3', shv: 'active-shv' };
             document.querySelectorAll('.globe-proj-btn').forEach(b => {
                 const isSel = b.dataset.startProj === introStartProject;
-                b.classList.remove('active-s2', 'active-s1', 'active-s3', 'active-shv', 'text-slate-300', 'bg-slate-900/80');
+                b.classList.remove('active-s2', 'active-s1', 'active-s3', 'active-shv', 'text-slate-300', 'bg-slate-900/80', 'bg-white/[0.03]');
                 if (isSel) {
                     b.classList.add(clsMap[introStartProject] || 'active-s2');
                 } else {
-                    b.classList.add('text-slate-300', 'bg-slate-900/80');
+                    b.classList.add('text-slate-300', 'bg-white/[0.03]');
                 }
             });
+            if (introStartProject !== 'sakhalin2') {
+                setTimeout(() => warmUpMainMapScene(true), 80);
+            }
         });
     });
 
@@ -930,6 +1218,124 @@ function initGlobeIntro() {
 
     applyPlatformMode(platformModePreference, true);
     startGlobeLoop();
+
+    // Если текстур эмблемы нет или они грузятся слишком долго — гарантированно снимаем шторку через таймаут
+    if (globeIntro._emblemTexExpected === 0) {
+        finalizeAtlasPreloader();
+    } else {
+        setTimeout(() => finalizeAtlasPreloader(), 2400);
+    }
+}
+
+function finalizeAtlasPreloader() {
+    if (globeIntro._preloaderFinishing) return;
+    globeIntro._preloaderFinishing = true;
+
+    const decodeImageSafe = (tex) => {
+        if (!tex || !tex.image) return Promise.resolve();
+        if (typeof tex.image.decode === 'function') {
+            return tex.image.decode().catch(() => {});
+        }
+        return Promise.resolve();
+    };
+
+    const waitWindowLoad = (document.readyState === 'complete')
+        ? Promise.resolve()
+        : new Promise(resolve => window.addEventListener('load', resolve, { once: true }));
+
+    const waitFonts = (document.fonts && document.fonts.ready)
+        ? document.fonts.ready.catch(() => {})
+        : Promise.resolve();
+
+    // Ждём декодирования обеих PNG-текстур, полной загрузки страницы и шрифтов (с защитным лимитом 1.8 сек)
+    const readyPromise = Promise.all([
+        decodeImageSafe(globeIntro.ringTexRu),
+        decodeImageSafe(globeIntro.coreTexRu),
+        waitWindowLoad,
+        waitFonts
+    ]);
+    const timeoutPromise = new Promise(resolve => setTimeout(resolve, 1800));
+
+    Promise.race([readyPromise, timeoutPromise]).then(() => {
+        // 1. Прогреваем ВСЕ 4 проекта (Сахалин-2 + Сахалин-1/3/СХВ + материк) и WebGL-шейдеры
+        //    строго ЗА закрытой шторкой #app-preloader, чтобы после открытия не было ни одного фонового фриза!
+        warmUpMainMapScene(true);
+        globeIntro._warmupKeepVisible = true;
+        try {
+            if (globeIntro.renderer && globeIntro.scene && globeIntro.camera) {
+                const rMesh = globeIntro.sakhguRingMesh;
+                const cMesh = globeIntro.sakhguCoreMesh;
+                if (rMesh && rMesh.material) { rMesh.visible = true; rMesh.material.opacity = 0.002; }
+                if (cMesh && cMesh.material) { cMesh.visible = true; cMesh.material.opacity = 0.002; }
+                if (typeof globeIntro.renderer.compile === 'function') {
+                    globeIntro.renderer.compile(globeIntro.scene, globeIntro.camera);
+                }
+                globeIntro.renderer.render(globeIntro.scene, globeIntro.camera);
+            }
+        } catch (_) {}
+
+        // 2. Ждём 6 подряд ровных кадров (< 34 мс каждый), чтобы любой GC / Tailwind / GPU-спайк
+        //    полностью завершился ЗА шторкой (макс. 40 кадров, чтобы никогда не зависнуть)
+        let stableStreak = 0;
+        let totalChecks = 0;
+        let lastTs = performance.now();
+
+        const waitStableFrames = (now) => {
+            const frameMs = now - lastTs;
+            lastTs = now;
+            totalChecks += 1;
+            if (frameMs < 34) {
+                stableStreak += 1;
+            } else {
+                stableStreak = 0;
+            }
+            if (stableStreak < 6 && totalChecks < 40) {
+                requestAnimationFrame(waitStableFrames);
+                return;
+            }
+            globeIntro._warmupKeepVisible = false;
+            globeIntro.emblemElapsed = 0;
+            globeIntro.coreAlpha = 0;
+            globeIntro.bootReady = true;
+            if (globeIntro.clock) globeIntro.clock.getDelta();
+            document.body.classList.remove('app-booting');
+            const preloader = document.getElementById('app-preloader');
+            if (preloader) {
+                preloader.classList.add('preloader-done');
+                setTimeout(() => {
+                    preloader.style.display = 'none';
+                }, 520);
+            }
+        };
+        requestAnimationFrame(waitStableFrames);
+    });
+}
+
+function warmUpMainMapScene(includeFarEast = false) {
+    if (typeof renderer === 'undefined' || !renderer || typeof scene === 'undefined' || !scene || typeof camera === 'undefined' || !camera) {
+        return;
+    }
+    try {
+        if (includeFarEast && !globeIntro._feWarmed) {
+            globeIntro._feWarmed = true;
+            if (typeof runFullSceneWarmupNow === 'function') {
+                runFullSceneWarmupNow();
+            } else if (typeof ensureSakhalin1Built === 'function') {
+                ensureSakhalin1Built();
+            }
+        }
+        if (!globeIntro._mainWarmed) {
+            globeIntro._mainWarmed = true;
+            if (typeof renderer.compile === 'function') {
+                renderer.compile(scene, camera);
+            }
+            renderer.render(scene, camera);
+        } else if (includeFarEast && typeof renderer.compile === 'function') {
+            renderer.compile(scene, camera);
+        }
+    } catch (_) {
+        // Не блокируем интерфейс, если контекст ещё не готов
+    }
 }
 
 function startGlobeLoop() {
@@ -968,6 +1374,9 @@ function openGlobeIntro() {
     const veil = document.getElementById('globe-warp-veil');
     if (!overlay || isReturningToGlobe || isGlobeIntroActive) return;
     isReturningToGlobe = true;
+    if (typeof window._syncGlobeAccentTheme === 'function') {
+        window._syncGlobeAccentTheme(introStartProject);
+    }
 
     if (tourState && tourState.active) stopAutoTour(false);
     closeDetailCard();
@@ -1023,6 +1432,7 @@ function openGlobeIntro() {
             globeIntro.coreIdleTimer = 99;
             globeIntro.cinematicForceHideCore = false;
             isGlobeIntroActive = true;
+            updateGlobeEmblemLanguage();
 
             updateWarpVeilTheme();
             if (veil) veil.style.opacity = '0.88';
@@ -1209,54 +1619,120 @@ function animateGlobeIntro() {
     //  - Внешнее кольцо («САХАЛИНСКИЙ ГОСУДАРСТВЕННЫЙ УНИВЕРСИТЕТ • СахГУ») всегда стационарно обрамляет вращающуюся Землю.
     //  - Центр герба (книга, остров, 1949/1954/1998) остаётся на переднем плане, пока планету НЕ трогают;
     //    как только трогают — плавно углубляется и пропадает; если снова не трогать 3.6 сек — плавно возвращается!
-    globeIntro.emblemElapsed += dt;
+    if (globeIntro.bootReady) {
+        globeIntro.emblemElapsed += dt;
+    }
     const et = globeIntro.emblemElapsed;
     const diveFade = globeIntro.diving ? Math.max(0, 1.0 - globeIntro.diveProgress * 1.65) : 1.0;
 
+    const langMorphDur = globeIntro.emblemLangLite ? 0.22 : 0.34;
+    if (globeIntro.ringLangBlend < 1.0) {
+        globeIntro.ringLangBlend = Math.min(1.0, globeIntro.ringLangBlend + dt / langMorphDur);
+    }
+    if (globeIntro.coreLangBlend < 1.0) {
+        if (globeIntro.coreLangDelay > 0) {
+            globeIntro.coreLangDelay = Math.max(0, globeIntro.coreLangDelay - dt);
+        } else {
+            globeIntro.coreLangBlend = Math.min(1.0, globeIntro.coreLangBlend + dt / langMorphDur);
+        }
+    }
+
     if (globeIntro.sakhguRingMesh) {
-        const ringIn = Math.min(1, et / 0.85);
-        const ringEase = 1 - Math.pow(1 - ringIn, 3);
-        const ringSc = 1.08 - 0.08 * ringEase;
-        globeIntro.sakhguRingMesh.scale.setScalar(ringSc);
-        globeIntro.sakhguRingMesh.position.set(0, 0, 0);
-        // Поворачиваем строго навстречу камере, но НЕ вращаем вместе с планетой!
-        globeIntro.sakhguRingMesh.quaternion.copy(globeIntro.camera.quaternion);
-        const ringOp = 0.98 * ringEase * diveFade;
-        globeIntro.sakhguRingMesh.material.opacity = ringOp;
-        globeIntro.sakhguRingMesh.visible = ringOp > 0.005;
+        if (globeIntro._warmupKeepVisible && !globeIntro.bootReady) {
+            globeIntro.sakhguRingMesh.scale.setScalar(1.0);
+            globeIntro.sakhguRingMesh.position.set(0, 0, 0);
+            globeIntro.sakhguRingMesh.quaternion.copy(globeIntro.camera.quaternion);
+            globeIntro.sakhguRingMesh.material.opacity = 0.002;
+            globeIntro.sakhguRingMesh.visible = true;
+            if (globeIntro.sakhguRingUnderlay) globeIntro.sakhguRingUnderlay.visible = false;
+        } else {
+            const ringIn = Math.min(1, et / 0.85);
+            const ringEase = 1 - Math.pow(1 - ringIn, 3);
+            const ringSc = 1.08 - 0.08 * ringEase;
+            const ringOp = 0.98 * ringEase * diveFade;
+            const rbRaw = globeIntro.ringLangBlend;
+            const rb = rbRaw * rbRaw * (3.0 - 2.0 * rbRaw);
+            const ringInOp = rbRaw >= 0.999 ? ringOp : ringOp * Math.pow(rb, 1.15);
+
+            // Оба слоя строго совпадают по масштабу и углу — рамка кольца не двоится, перетекают только буквы
+            globeIntro.sakhguRingMesh.scale.setScalar(ringSc);
+            globeIntro.sakhguRingMesh.position.set(0, 0, 0);
+            globeIntro.sakhguRingMesh.quaternion.copy(globeIntro.camera.quaternion);
+            globeIntro.sakhguRingMesh.material.opacity = ringInOp;
+            globeIntro.sakhguRingMesh.visible = ringInOp > 0.005;
+            if (globeIntro.sakhguRingUnderlay) {
+                const uOp = rbRaw >= 0.999 ? 0 : ringOp * Math.pow(1.0 - rb, 1.15);
+                const showU = rbRaw < 0.999 && uOp > 0.005;
+                globeIntro.sakhguRingUnderlay.visible = showU;
+                if (showU) {
+                    globeIntro.sakhguRingUnderlay.scale.setScalar(ringSc);
+                    globeIntro.sakhguRingUnderlay.position.set(0, 0, 0);
+                    globeIntro.sakhguRingUnderlay.quaternion.copy(globeIntro.camera.quaternion);
+                    globeIntro.sakhguRingUnderlay.material.opacity = uOp;
+                }
+            }
+        }
     }
 
     if (globeIntro.sakhguCoreMesh) {
-        const userActive = globeIntro.isDragging || globeIntro.snappingToSakhalin || Math.abs(globeIntro.velX) > 0.0008 || Math.abs(globeIntro.velY) > 0.0008;
-        if (userActive) {
-            globeIntro.coreTouched = true;
-            globeIntro.coreIdleTimer = 0;
-        } else if (globeIntro.coreTouched && !globeIntro.diving) {
-            globeIntro.coreIdleTimer += dt;
-            if (globeIntro.coreIdleTimer >= 3.6) {
-                globeIntro.coreTouched = false;
-            }
-        }
-
-        const wantCore = !globeIntro.diving && !globeIntro.coreTouched && !globeIntro.cinematicForceHideCore;
-        const targetA = wantCore ? 1.0 : 0.0;
-        const rate = targetA < globeIntro.coreAlpha ? 3.0 : 1.45;
-        globeIntro.coreAlpha += (targetA - globeIntro.coreAlpha) * Math.min(1, dt * rate);
-        if (Math.abs(targetA - globeIntro.coreAlpha) < 0.004) globeIntro.coreAlpha = targetA;
-
-        const e = globeIntro.coreAlpha * globeIntro.coreAlpha * (3.0 - 2.0 * globeIntro.coreAlpha);
-        const finalCoreOp = e * diveFade;
-        globeIntro.sakhguCoreMesh.visible = finalCoreOp > 0.005;
-        if (globeIntro.sakhguCoreMesh.visible) {
-            const floatZ = e > 0.85 ? Math.sin(et * 2.0) * 0.18 : 0;
-            const zFront = 2.0 + 10.6 * e + floatZ;
-            const relScale = 0.62 + 0.41 * e;
-            const camD = Math.max(15, globeIntro.camDist);
-            const persp = Math.max(0.25, (camD - zFront) / camD);
-            globeIntro.sakhguCoreMesh.position.set(0, 0, zFront);
-            globeIntro.sakhguCoreMesh.scale.setScalar(persp * relScale);
+        if (globeIntro._warmupKeepVisible && !globeIntro.bootReady) {
+            globeIntro.sakhguCoreMesh.position.set(0, 0, 12.6);
+            globeIntro.sakhguCoreMesh.scale.setScalar(0.8);
             globeIntro.sakhguCoreMesh.quaternion.copy(globeIntro.camera.quaternion);
-            globeIntro.sakhguCoreMesh.material.opacity = finalCoreOp;
+            globeIntro.sakhguCoreMesh.material.opacity = 0.002;
+            globeIntro.sakhguCoreMesh.visible = true;
+        } else {
+            const userActive = globeIntro.isDragging || globeIntro.snappingToSakhalin || Math.abs(globeIntro.velX) > 0.0008 || Math.abs(globeIntro.velY) > 0.0008;
+            if (userActive) {
+                globeIntro.coreTouched = true;
+                globeIntro.coreIdleTimer = 0;
+            } else if (globeIntro.coreTouched && !globeIntro.diving) {
+                globeIntro.coreIdleTimer += dt;
+                if (globeIntro.coreIdleTimer >= 3.6) {
+                    globeIntro.coreTouched = false;
+                }
+            }
+
+            const wantCore = globeIntro.bootReady && !globeIntro.diving && !globeIntro.coreTouched && !globeIntro.cinematicForceHideCore;
+            const targetA = wantCore ? 1.0 : 0.0;
+            const rate = targetA < globeIntro.coreAlpha ? 3.0 : 1.45;
+            globeIntro.coreAlpha += (targetA - globeIntro.coreAlpha) * Math.min(1, dt * rate);
+            if (Math.abs(targetA - globeIntro.coreAlpha) < 0.004) globeIntro.coreAlpha = targetA;
+
+            const e = globeIntro.coreAlpha * globeIntro.coreAlpha * (3.0 - 2.0 * globeIntro.coreAlpha);
+            const finalCoreOp = e * diveFade;
+            const cbRaw = globeIntro.coreLangBlend;
+            const cb = cbRaw * cbRaw * (3.0 - 2.0 * cbRaw);
+            const coreInOp = cbRaw >= 0.999 ? finalCoreOp : finalCoreOp * Math.pow(cb, 1.15);
+            const showCore = finalCoreOp > 0.005;
+            globeIntro.sakhguCoreMesh.visible = showCore && coreInOp > 0.005;
+            if (showCore) {
+                // Плавное включение дыхания по Z без резкого 1-кадрового скачка на пороге e=0.85
+                const floatBlend = Math.max(0, Math.min(1, (e - 0.72) / 0.28));
+                const floatZ = floatBlend * Math.sin(et * 2.0) * 0.18;
+                const zFront = 2.0 + 10.6 * e + floatZ;
+                const relScale = 0.62 + 0.41 * e;
+                const camD = Math.max(15, globeIntro.camDist);
+                const persp = Math.max(0.25, (camD - zFront) / camD);
+                const baseCoreSc = persp * relScale;
+                globeIntro.sakhguCoreMesh.position.set(0, 0, zFront);
+                globeIntro.sakhguCoreMesh.scale.setScalar(baseCoreSc);
+                globeIntro.sakhguCoreMesh.quaternion.copy(globeIntro.camera.quaternion);
+                globeIntro.sakhguCoreMesh.material.opacity = coreInOp;
+                if (globeIntro.sakhguCoreUnderlay) {
+                    const cuOp = cbRaw >= 0.999 ? 0 : finalCoreOp * Math.pow(1.0 - cb, 1.15);
+                    const showCU = cbRaw < 0.999 && cuOp > 0.005;
+                    globeIntro.sakhguCoreUnderlay.visible = showCU;
+                    if (showCU) {
+                        globeIntro.sakhguCoreUnderlay.position.set(0, 0, zFront);
+                        globeIntro.sakhguCoreUnderlay.scale.setScalar(baseCoreSc);
+                        globeIntro.sakhguCoreUnderlay.quaternion.copy(globeIntro.camera.quaternion);
+                        globeIntro.sakhguCoreUnderlay.material.opacity = cuOp;
+                    }
+                }
+            } else if (globeIntro.sakhguCoreUnderlay) {
+                globeIntro.sakhguCoreUnderlay.visible = false;
+            }
         }
     }
 
@@ -1294,15 +1770,30 @@ function animateGlobeIntro() {
     if (pinEl && globeIntro.sakhalinLocalPos) {
         globeIntro.planetGroup.updateMatrixWorld();
         globeIntro.sakhalinWorldPos.copy(globeIntro.sakhalinLocalPos).applyMatrix4(globeIntro.planetGroup.matrixWorld);
-        const isFront = globeIntro.sakhalinWorldPos.z > 2.2 && !globeIntro.diving && (!globeIntro.sakhguCoreMesh || globeIntro.coreAlpha < 0.45);
-        if (!isFront) {
-            pinEl.style.display = 'none';
-        } else {
+        // Всегда обновляем координаты плашки прямо на Сахалине (даже пока она скрыта),
+        // чтобы при появлении она спавнилась ровно на острове, а не прилетала из левого угла!
+        if (globeIntro.sakhalinWorldPos.z > 0) {
             _gProj.copy(globeIntro.sakhalinWorldPos).project(globeIntro.camera);
             const sx = Math.round((_gProj.x * 0.5 + 0.5) * window.innerWidth);
             const sy = Math.round((-_gProj.y * 0.5 + 0.5) * window.innerHeight);
-            pinEl.style.display = 'block';
             pinEl.style.transform = 'translate3d(' + sx + 'px, ' + (sy - 14) + 'px, 0) translate(-50%, -100%)';
+        }
+        const coreCleared = !globeIntro.sakhguCoreMesh || ((globeIntro.coreTouched || globeIntro.cinematicForceHideCore) && globeIntro.coreAlpha < 0.45);
+        const isFront = globeIntro.bootReady && globeIntro.sakhalinWorldPos.z > 2.2 && !globeIntro.diving && coreCleared;
+        if (!isFront) {
+            if (pinEl._shown !== false) {
+                pinEl._shown = false;
+                pinEl.style.opacity = '0';
+                pinEl.style.visibility = 'hidden';
+                pinEl.style.pointerEvents = 'none';
+            }
+        } else {
+            if (pinEl._shown !== true) {
+                pinEl._shown = true;
+                pinEl.style.visibility = 'visible';
+                pinEl.style.opacity = '1';
+                pinEl.style.pointerEvents = 'auto';
+            }
         }
     }
 

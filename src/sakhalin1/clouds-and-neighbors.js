@@ -23,13 +23,30 @@ function updateFarEastBackdropColor() {
     }
 }
 
+// Мягкое Chaikin-сглаживание замкнутого полигона [lon, lat] — убирает острые углы, сохраняя положение контура
+function smoothPolygonLonLat(pts, iterations = 2) {
+    let cur = pts;
+    for (let it = 0; it < iterations; it++) {
+        const next = [];
+        const n = cur.length;
+        for (let i = 0; i < n; i++) {
+            const p0 = cur[i];
+            const p1 = cur[(i + 1) % n];
+            next.push([p0[0] * 0.75 + p1[0] * 0.25, p0[1] * 0.75 + p1[1] * 0.25]);
+            next.push([p0[0] * 0.25 + p1[0] * 0.75, p0[1] * 0.25 + p1[1] * 0.75]);
+        }
+        cur = next;
+    }
+    return cur;
+}
+
 function buildFarEastBackdrop() {
     s1BackdropGroup = new THREE.Group();
     sakhalin1Group.add(s1BackdropGroup);
 
     const BACKDROP_POLYGON_LONLAT = [
-        // Побережье Охотского моря (Магаданская область от восточного края Охотского сектора под облака)
-        [144.35, 59.58], [146.10, 59.32], [148.20, 59.62], [150.80, 59.56],
+        // Побережье Охотского моря (Магаданская область: плавный бесшовный стык по касательной к берегу Охотска)
+        [143.75, 59.46], [144.35, 59.55], [145.20, 59.45], [146.10, 59.32], [148.20, 59.62], [150.80, 59.56],
         [152.65, 59.15], [154.60, 59.95], [158.80, 61.50], [164.00, 64.50],
         // Северная кромка глубоко за линией облаков
         [156.00, 68.50], [146.00, 69.00], [136.00, 69.20], [126.00, 69.00],
@@ -41,32 +58,40 @@ function buildFarEastBackdrop() {
         [121.55, 53.30], [123.30, 53.55], [124.20, 53.35],
         // Внутренний нахлёст глубже под высокую континентальную часть ДВ (убирает синюю полосу шельфа на стыке!)
         [125.10, 54.40], [126.10, 55.45], [127.80, 56.10], [130.20, 56.75],
-        [133.00, 57.50], [136.20, 58.50], [139.30, 59.35], [142.20, 59.75], [143.95, 59.72]
+        [133.00, 57.50], [136.20, 58.50], [139.30, 59.35], [142.20, 59.85], [143.45, 59.75]
     ];
 
+    const smoothBackdrop = smoothPolygonLonLat(BACKDROP_POLYGON_LONLAT, 2);
+    const backdropXZ = [];
     const shape = new THREE.Shape();
-    BACKDROP_POLYGON_LONLAT.forEach(([lon, lat], idx) => {
+    smoothBackdrop.forEach(([lon, lat], idx) => {
         const [x, z] = lonLatToXZ(lon, lat);
+        backdropXZ.push([x, z]);
         if (idx === 0) shape.moveTo(x, -z);
         else shape.lineTo(x, -z);
     });
     shape.closePath();
+    if (typeof window.registerCoastalShelfShapes === 'function' && backdropXZ.length >= 3) {
+        window.registerCoastalShelfShapes('fareast', [backdropXZ], null);
+    }
+    window.s1ExtraLandPolys = window.s1ExtraLandPolys || [];
+    window.s1ExtraLandPolys.push({ poly: backdropXZ, baseY: 0.31 });
 
     const extrudeGeo = new THREE.ExtrudeGeometry(shape, {
-        depth: 0.36,
+        depth: 0.24,
         bevelEnabled: true,
-        bevelThickness: 0.06,
-        bevelSize: 0.32,
-        bevelSegments: 1,
-        curveSegments: 1
+        bevelThickness: 0.05,
+        bevelSize: 0.16,
+        bevelSegments: 2,
+        curveSegments: 2
     });
     extrudeGeo.rotateX(-Math.PI / 2);
 
     s1BackdropMat = new THREE.MeshStandardMaterial({
         color: 0x3a4656,
-        roughness: 0.88,
-        metalness: 0.04,
-        flatShading: true
+        roughness: 0.90,
+        metalness: 0.02,
+        flatShading: false
     });
 
     const backdropMesh = new THREE.Mesh(extrudeGeo, s1BackdropMat);
@@ -85,7 +110,7 @@ function buildFarEastBackdrop() {
         { lon: 118.6, lat: 52.2, rx: 11, ry: 1.15, rz: 8, rot: -0.25 }
     ];
 
-    const ridgeGeo = new THREE.ConeGeometry(1, 1, 5);
+    const ridgeGeo = new THREE.ConeGeometry(1, 1, 7);
     ridgeSpecs.forEach(r => {
         const [rx, rz] = lonLatToXZ(r.lon, r.lat);
         const ridge = new THREE.Mesh(ridgeGeo, s1BackdropMat);
@@ -96,45 +121,9 @@ function buildFarEastBackdrop() {
         s1BackdropGroup.add(ridge);
     });
 
-    const innerSeamLonLat = [
-        [124.20, 53.35], [124.40, 54.60], [125.20, 55.80], [127.00, 56.65],
-        [129.80, 57.25], [132.80, 58.05], [136.00, 59.10], [139.20, 59.95],
-        [142.20, 60.35], [144.45, 60.15], [144.35, 59.58]
-    ];
-    const innerPts = innerSeamLonLat.map(([lon, lat]) => {
-        const [x, z] = lonLatToXZ(lon, lat);
-        const y = Math.max(0.46, getAnyLandElevation(x, z) + 0.16);
-        return new THREE.Vector3(x, y, z);
-    });
-    const innerCurve = new THREE.CatmullRomCurve3(innerPts, false, 'centripetal');
-    s1BackdropBorderMat = new THREE.LineBasicMaterial({
-        color: 0x94a3b8,
-        transparent: true,
-        opacity: 0.65
-    });
-    const innerLine = new THREE.Line(
-        new THREE.BufferGeometry().setFromPoints(innerCurve.getPoints(80)),
-        s1BackdropBorderMat
-    );
-    s1BackdropGroup.add(innerLine);
-
-    const southBorderLonLat = [
-        [116.40, 49.85], [118.20, 49.55], [119.80, 50.10],
-        [120.75, 51.65], [121.55, 53.30], [123.30, 53.55], [124.20, 53.35]
-    ];
-    const southPts = southBorderLonLat.map(([lon, lat]) => {
-        const [x, z] = lonLatToXZ(lon, lat);
-        return new THREE.Vector3(x, 0.45, z);
-    });
-    const southLine = new THREE.Line(
-        new THREE.BufferGeometry().setFromPoints(southPts),
-        new THREE.LineBasicMaterial({
-            color: 0xcbd5e1,
-            transparent: true,
-            opacity: 0.72
-        })
-    );
-    s1BackdropGroup.add(southLine);
+    // Убраны висящая белая нитка innerLine у Охотска и угловатая дублирующая southLine в Забайкалье —
+    // сглаженный стык материка и рек выглядит чисто и без двойных полос
+    s1BackdropBorderMat = null;
 
     updateFarEastBackdropColor();
 }
@@ -146,9 +135,61 @@ const _s1CloudFloorDaySummer = new THREE.Color(0xc5d8ec);
 const _s1CloudFloorDayWinter = new THREE.Color(0x3a546e);
 const _s1CloudFloorNight = new THREE.Color(0x132036);
 const _s1CloudTmp = new THREE.Color();
+const _s1HorizonUniforms = {
+    uHorizonColor: { value: new THREE.Color(0x05182e) },
+    uCloudCenter: { value: new THREE.Vector2(0, 0) },
+    uCloudOuterR: { value: new THREE.Vector2(1680, 1820) }
+};
+
+function attachCloudHorizonFade(mat, fadeStart, fadeEnd) {
+    mat.onBeforeCompile = function (shader) {
+        shader.uniforms.uHorizonColor = _s1HorizonUniforms.uHorizonColor;
+        shader.uniforms.uCloudCenter = _s1HorizonUniforms.uCloudCenter;
+        shader.uniforms.uCloudOuterR = _s1HorizonUniforms.uCloudOuterR;
+
+        shader.vertexShader = shader.vertexShader
+            .replace(
+                '#include <common>',
+                '#include <common>\nvarying vec2 vCloudWorldXZ;'
+            )
+            .replace(
+                '#include <begin_vertex>',
+                `#include <begin_vertex>
+                vec4 cFadeWPos = vec4(transformed, 1.0);
+                #ifdef USE_INSTANCING
+                    cFadeWPos = instanceMatrix * cFadeWPos;
+                #endif
+                cFadeWPos = modelMatrix * cFadeWPos;
+                vCloudWorldXZ = cFadeWPos.xz;`
+            );
+
+        shader.fragmentShader = shader.fragmentShader
+            .replace(
+                '#include <common>',
+                `#include <common>
+                uniform vec3 uHorizonColor;
+                uniform vec2 uCloudCenter;
+                uniform vec2 uCloudOuterR;
+                varying vec2 vCloudWorldXZ;`
+            )
+            .replace(
+                '#include <fog_fragment>',
+                `#include <fog_fragment>
+                vec2 cRel = (vCloudWorldXZ - uCloudCenter) / max(uCloudOuterR, vec2(1.0));
+                float cHorFade = smoothstep(${fadeStart.toFixed(2)}, ${fadeEnd.toFixed(2)}, length(cRel));
+                gl_FragColor.rgb = mix(gl_FragColor.rgb, uHorizonColor, cHorFade);`
+            );
+    };
+    mat.customProgramCacheKey = function () {
+        return 'cloud_horizon_fade_' + fadeStart + '_' + fadeEnd;
+    };
+}
 
 function updateSakhalin1CloudsColor() {
     const wMix = isWinterMode ? 1.0 : 0.0;
+    if (scene && scene.background && scene.background.isColor) {
+        _s1HorizonUniforms.uHorizonColor.value.copy(scene.background);
+    }
     if (s1CloudMat) {
         _s1CloudTmp.copy(_s1CloudDaySummer).lerp(_s1CloudDayWinter, wMix);
         s1CloudMat.color.copy(_s1CloudTmp).lerp(_s1CloudNight, nightMix);
@@ -165,13 +206,13 @@ function updateSakhalin1CloudsColor() {
 
 function buildFarEastTaiga() {
     const maxTrees = 1850;
-    const treeGeo = new THREE.ConeGeometry(0.46, 1.28, 5);
+    const treeGeo = new THREE.ConeGeometry(0.46, 1.28, 10);
     treeGeo.translate(0, 0.64, 0);
     const treeMat = new THREE.MeshStandardMaterial({
         color: isWinterMode ? _winterTaigaTint.clone() : _summerTaigaTint.clone(),
-        roughness: 0.86,
+        roughness: 0.84,
         metalness: 0.02,
-        flatShading: true
+        flatShading: false
     });
 
     s1TaigaMesh = new THREE.InstancedMesh(treeGeo, treeMat, maxTrees);
@@ -185,10 +226,11 @@ function buildFarEastTaiga() {
             avoidZones.push([fx, fz, 5.2]);
         }
     });
+    // Расширенная зона вокруг оз. Ханка, чтобы ни одна ёлка не попадала в воду или на береговую кромку
     FAR_EAST_CITIES_DATA.forEach(c => {
         if (c.isRegion || c.isTransit || c.isNeighbor) return;
         const [cx, cz] = lonLatToXZ(c.geoLonLat[0], c.geoLonLat[1]);
-        const rad = c.name === 'оз. Ханка' ? 5.2 : 3.6;
+        const rad = c.name === 'оз. Ханка' ? 11.5 : 3.8;
         avoidZones.push([cx, cz, rad]);
     });
 
@@ -225,6 +267,39 @@ function buildFarEastTaiga() {
         }
         if (blocked) continue;
 
+        // Исключаем попадание ёлок в русла Амура, Уссури, Зеи и Буреи
+        if (window.farEastRiverPolylines) {
+            const rivers = window.farEastRiverPolylines;
+            for (let r = 0; r < rivers.length && !blocked; r++) {
+                const pts = rivers[r].pts;
+                const padSq = rivers[r].pad * rivers[r].pad;
+                for (let k = 0; k < pts.length; k += 2) {
+                    const dx = tx - pts[k].x;
+                    const dz = tz - pts[k].z;
+                    if (dx * dx + dz * dz < padSq) {
+                        blocked = true;
+                        break;
+                    }
+                }
+            }
+        }
+        if (blocked) continue;
+
+        // Исключаем попадание ёлок вплотную к трубопроводам (СХВ, Сахалин-1 к Де-Кастри и др.)
+        if (window.s1PipelineExclusionPts) {
+            const pPts = window.s1PipelineExclusionPts;
+            const pipePadSq = 2.25 * 2.25;
+            for (let p = 0; p < pPts.length; p++) {
+                const dx = tx - pPts[p][0];
+                const dz = tz - pPts[p][1];
+                if (dx * dx + dz * dz < pipePadSq) {
+                    blocked = true;
+                    break;
+                }
+            }
+        }
+        if (blocked) continue;
+
         const sc = 0.78 + nextRand() * 0.72;
         dummy.position.set(tx, elev - 0.06, tz);
         dummy.rotation.y = nextRand() * Math.PI * 2;
@@ -247,16 +322,41 @@ function buildFarEastTaiga() {
     updateTaigaPointsTint();
 }
 
+let s1SeaIceDayMesh = null;
+let s1SeaIceDayFloes = [];
+
+function isS1FloeClearOfLand(fx, fz, radius, extraPad) {
+    const pad = (extraPad !== undefined) ? extraPad : 0.95;
+    const centerLimit = pad < 0.45 ? -0.14 : -0.35;
+    const ringLimit = pad < 0.45 ? -0.06 : -0.22;
+    if (getAnyLandElevation(fx, fz) > centerLimit) return false;
+    const checkR = radius + pad;
+    for (let k = 0; k < 8; k++) {
+        const a = k * (Math.PI * 0.25);
+        if (getAnyLandElevation(fx + Math.cos(a) * checkR, fz + Math.sin(a) * checkR) > ringLimit) {
+            return false;
+        }
+    }
+    return true;
+}
+
 function buildSakhalin1SeaIce() {
-    const floeCount = 720;
-    const iceGeo = new THREE.CylinderGeometry(1.0, 1.12, 0.17, 6);
+    // =========================================================================
+    // СЛОЙ A (ЗИМА + НОЧЬ): единый природный стиль со льдом S2 и Татарского пролива
+    // Восточно-Сахалинский пояс рисуется единым seaIceMesh во всех 4 проектах (без дубля и подмены);
+    // здесь строим материковые/дальние зоны: Шантары, Охотск, Сов. Гавань, Япония, бухты Владивостока
+    // =========================================================================
+    const floeCount = 340;
+    const iceGeo = (typeof createBeveledFloeGeometry === 'function')
+        ? createBeveledFloeGeometry(6, 0.98, 1.08, 0.155, 0.050, 0.24, 4177)
+        : new THREE.CylinderGeometry(0.98, 1.08, 0.155, 6);
     const iceMat = new THREE.MeshStandardMaterial({
         color: 0xffffff,
-        roughness: 0.42,
-        metalness: 0.04,
-        flatShading: true,
+        roughness: 0.44,
+        metalness: 0.03,
+        flatShading: false,
         transparent: true,
-        opacity: isWinterMode ? 1.0 : 0.0,
+        opacity: 0.0,
         depthWrite: true,
         polygonOffset: true,
         polygonOffsetFactor: -1,
@@ -264,7 +364,7 @@ function buildSakhalin1SeaIce() {
     });
 
     s1SeaIceMesh = new THREE.InstancedMesh(iceGeo, iceMat, floeCount);
-    s1SeaIceMesh.visible = isWinterMode;
+    s1SeaIceMesh.visible = false;
     s1SeaIceFloes = [];
 
     let seed = 42913;
@@ -274,95 +374,231 @@ function buildSakhalin1SeaIce() {
     }
 
     const icePalette = [
-        new THREE.Color(0xf2f8ff),
+        new THREE.Color(0xeef6fe),
         new THREE.Color(0xe6f2fd),
-        new THREE.Color(0xdbeaf8),
-        new THREE.Color(0xedf6fe)
+        new THREE.Color(0xdfeefb),
+        new THREE.Color(0xebf5fe)
     ];
 
-    // Реальная спутниковая картина зимнего льда (февраль–март, Росгидромет / MODIS):
-    // 1) Север и запад Охотского моря (Шантарское море, севернее п-ова Шмидта) — плотные крупные поля без наслоения
-    // 2) Центральная и западная часть Охотского моря (Восточно-Сахалинский ледяной щит к Курилам)
-    // 3) Северная половина Татарского пролива (южнее припая до линии Советская Гавань — Шахтёрск ~49.05°N)
-    // 4) Охотский дрейфовый лёд (рюхё) у северо-востока Хоккайдо и южных Курил (восточнее пролива Лаперуза)
-    // 5) Закрытые бухты и заливы Приморья (Амурский, Уссурийский, Находка — открытое Японское море чистое!)
+    // Эллипсы Шантарских островов (чтобы лёд плотно окружал острова, не залезая на их сушу)
+    const shantarIslandsXZ = [
+        { lon: 137.55, lat: 54.92, rx: 3.1, rz: 2.4 }, // Большой Шантар
+        { lon: 137.15, lat: 54.68, rx: 1.5, rz: 1.1 }, // Феклистова
+        { lon: 137.88, lat: 54.52, rx: 1.1, rz: 0.85 } // Малый Шантар
+    ].map(isl => {
+        const [ix, iz] = lonLatToXZ(isl.lon, isl.lat);
+        return { x: ix, z: iz, rx: isl.rx, rz: isl.rz };
+    });
+
+    function isClearOfShantarIslands(fx, fz, rad) {
+        for (let i = 0; i < shantarIslandsXZ.length; i++) {
+            const isl = shantarIslandsXZ[i];
+            const ex = (fx - isl.x) / (isl.rx + rad + 0.35);
+            const ez = (fz - isl.z) / (isl.rz + rad + 0.35);
+            if (ex * ex + ez * ez < 1.0) return false;
+        }
+        return true;
+    }
+
+    // Точный полигон Хоккайдо (для плотной прибрежной полосы льдин у северного берега Японии без наезда на сушу)
+    const hokkaidoPolyRaw = smoothPolygonLonLat([
+        [141.94, 45.52], [142.95, 44.62], [144.20, 44.04], [145.32, 44.34],
+        [145.04, 43.94], [145.78, 43.38], [144.38, 42.98], [143.25, 41.93],
+        [142.20, 42.45], [141.35, 42.65], [140.92, 42.32], [141.15, 41.80],
+        [140.73, 41.76], [140.12, 41.42], [139.85, 42.10], [140.40, 43.30],
+        [141.35, 43.35], [141.65, 44.45]
+    ], 1);
+    const hokkaidoPolyXZ = hokkaidoPolyRaw.map(([lo, la]) => lonLatToXZ(lo, la));
+
+    // Полигоны южных Курил (Кунашир и Итуруп) для аккуратной подсыпки дрейфующего льда вдоль гряды без наезда на острова
+    const kunashirPolyXZ = [
+        [145.42, 43.72], [145.78, 43.82], [146.52, 44.46],
+        [146.22, 44.52], [145.55, 44.05]
+    ].map(([lo, la]) => lonLatToXZ(lo, la));
+    const iturupPolyXZ = [
+        [146.92, 44.45], [147.62, 44.78], [148.88, 45.42], [148.72, 45.56],
+        [147.82, 45.22], [147.18, 44.82]
+    ].map(([lo, la]) => lonLatToXZ(lo, la));
+
+    function distToPolyRingXZ(px, pz, poly) {
+        let bestSq = Infinity;
+        const n = poly.length;
+        for (let i = 0; i < n; i++) {
+            const a = poly[i];
+            const b = poly[(i + 1) % n];
+            const abx = b[0] - a[0];
+            const abz = b[1] - a[1];
+            const lenSq = abx * abx + abz * abz;
+            let t = 0;
+            if (lenSq > 1e-8) {
+                t = ((px - a[0]) * abx + (pz - a[1]) * abz) / lenSq;
+                if (t < 0) t = 0;
+                else if (t > 1) t = 1;
+            }
+            const dx = px - (a[0] + abx * t);
+            const dz = pz - (a[1] + abz * t);
+            const dSq = dx * dx + dz * dz;
+            if (dSq < bestSq) bestSq = dSq;
+        }
+        return Math.sqrt(bestSq);
+    }
+
+    function getHokkaidoNorthCoastLat(lon) {
+        if (lon <= 142.95) {
+            const t = (lon - 141.94) / (142.95 - 141.94);
+            return 45.52 + (44.62 - 45.52) * t;
+        }
+        if (lon <= 144.20) {
+            const t = (lon - 142.95) / (144.20 - 142.95);
+            return 44.62 + (44.04 - 44.62) * t;
+        }
+        const t = Math.min(1, (lon - 144.20) / (145.32 - 144.20));
+        return 44.04 + (44.34 - 44.04) * t;
+    }
+
+    // Ночные зоны дальних акваторий S1/СХВ (выверено по спутнику NASA):
+    // 1) shantarSea — внешняя кромка дрейфующего льда вокруг припай-корки Шантарских островов
+    // 2) northOkhotsk — прибрежный пояс Аян-Охотск (ужат в открытом океане за Охой, где на спутнике чистая вода)
+    // 3) tatarSouth — аккуратная редкая цепочка от низа Татарского пролива вниз вдоль берега ДВ (без фанатизма)
+    // 4) hokkaidoRyu — выразительный прибрежный лёд (рюхё) плотно вдоль северного/северо-восточного берега Японии
+    // 5) southKurils — немного дрейфующих льдин вдоль охотской стороны южных Курил (Кунашир и Итуруп)
+    // 6) vladBays — прибрежные бухты залива Петра Великого
     const zones = [
-        { lonMin: 135.20, lonMax: 150.20, latMin: 53.00, latMax: 58.60, quota: 255, mode: 'northOkhotsk', sizeScale: 1.92 },
-        { lonMin: 143.65, lonMax: 150.40, latMin: 45.60, latMax: 53.30, quota: 175, mode: 'eastOkhotsk',  sizeScale: 1.58 },
-        { lonMin: 140.25, lonMax: 142.35, latMin: 49.05, latMax: 50.40, quota: 70,  mode: 'tatarNorth',   sizeScale: 1.05 },
-        { lonMin: 143.75, lonMax: 147.10, latMin: 44.30, latMax: 45.75, quota: 52,  mode: 'hokkaidoRyu',  sizeScale: 1.18 },
-        { lonMin: 131.35, lonMax: 133.15, latMin: 42.65, latMax: 43.42, quota: 32,  mode: 'vladBays',     sizeScale: 0.62 }
+        { lonMin: 135.40, lonMax: 139.85, latMin: 54.05, latMax: 56.85, quota: 58,  mode: 'shantarSea',   sizeScale: 1.24, shorePad: 0.48, minGapMult: 1.15, minGapAdd: 0.42 },
+        { lonMin: 137.80, lonMax: 147.80, latMin: 54.15, latMax: 59.35, quota: 62,  mode: 'northOkhotsk', sizeScale: 1.44, shorePad: 0.65, minGapMult: 1.26, minGapAdd: 0.78 },
+        { lonMin: 138.20, lonMax: 141.95, latMin: 46.50, latMax: 50.65, quota: 22,  mode: 'tatarSouth',   sizeScale: 0.82, shorePad: 0.58, minGapMult: 1.28, minGapAdd: 0.75 },
+        { lonMin: 142.20, lonMax: 145.35, latMin: 44.02, latMax: 45.55, quota: 34,  mode: 'hokkaidoRyu',  sizeScale: 0.90, shorePad: 0.22, minGapMult: 1.06, minGapAdd: 0.22 },
+        { lonMin: 145.25, lonMax: 148.75, latMin: 44.05, latMax: 45.85, quota: 14,  mode: 'southKurils',  sizeScale: 0.80, shorePad: 0.25, minGapMult: 1.18, minGapAdd: 0.42 },
+        { lonMin: 131.35, lonMax: 133.15, latMin: 42.65, latMax: 43.42, quota: 24,  mode: 'vladBays',     sizeScale: 0.58, shorePad: 0.45, minGapMult: 1.16, minGapAdd: 0.42 }
     ];
 
     let placed = 0;
     zones.forEach(z => {
         let zonePlaced = 0;
         let attempts = 0;
-        while (zonePlaced < z.quota && placed < floeCount && attempts < 7500) {
+        while (zonePlaced < z.quota && placed < floeCount && attempts < 11000) {
             attempts++;
             let lat;
             let lon;
             let localSize = 1.0;
 
-            if (z.mode === 'northOkhotsk') {
-                lat = z.latMin + Math.pow(nextRand(), 0.82) * (z.latMax - z.latMin);
-                // Волнистая природная восточная кромка + редкий шлейф оторвавшихся мелких льдин в открытом море
-                const wave = Math.sin(lat * 1.15) * 1.05 + Math.cos(lat * 2.4) * 0.45;
+            if (z.mode === 'shantarSea') {
+                // Внешняя кромка дрейфующего льда снаружи от припай-корки Шантар и вдоль берега к Аяну
+                lon = z.lonMin + Math.pow(nextRand(), 1.15) * (z.lonMax - z.lonMin);
+                lat = z.latMin + Math.pow(nextRand(), 0.92) * (z.latMax - z.latMin);
+                localSize = 0.66 + 0.48 * nextRand();
+            } else if (z.mode === 'northOkhotsk') {
+                // Компактный северный пояс (Аян -> Охотск -> север Сахалина), БЕЗ лишнего льда далеко за Охой в океане
+                lat = z.latMin + Math.pow(nextRand(), 0.76) * (z.latMax - z.latMin);
+                const wave = Math.sin(lat * 1.15) * 0.85 + Math.cos(lat * 2.25) * 0.40;
                 const isOuterTail = nextRand() < 0.16;
-                const span = (isOuterTail ? 13.8 : 11.2) + wave;
-                lon = z.lonMin + Math.pow(nextRand(), isOuterTail ? 1.05 : 1.38) * span;
-                const northCoastCap = lon <= 143.2 ? 58.55 : (58.55 - (lon - 143.2) * 0.32);
-                if (lat > northCoastCap) continue;
-                if (lat < 54.92 && lon > 139.35 && lon < 142.55) continue;
+                const span = (isOuterTail ? 7.8 : 5.6) + wave;
+                lon = z.lonMin + Math.pow(nextRand(), isOuterTail ? 1.18 : 1.72) * span;
+
+                // Плавный вероятностный спад у Охотска (никакой линейной стенки)
+                const softNorthEdge = 58.15 - Math.max(0, lon - 143.0) * 0.24 + Math.sin(lon * 0.85) * 0.42;
+                if (lat > softNorthEdge) {
+                    const overN = (lat - softNorthEdge) / 1.25;
+                    if (overN >= 1.0 || nextRand() < Math.pow(overN, 1.15)) continue;
+                }
+                // Сильно ужимаем открытый океан восточнее Охи (на спутнике NASA там чистая вода)
+                const softEastEdge = 143.2 + Math.max(0, (lat - 56.5) * 0.9) + Math.sin(lat * 1.2) * 0.75;
+                if (lon > softEastEdge) {
+                    const overE = (lon - softEastEdge) / 3.2;
+                    if (overE >= 1.0 || nextRand() < Math.pow(overE, 1.10)) continue;
+                }
+
+                // Не накладываемся на ядро припая в Амурском лимане и Шантарскую прибрежную корку
+                if (lat < 54.35 && lon > 139.65 && lon < 142.45) continue;
+                if (lat < 54.90 && lon > 139.85 && lon < 142.35 && nextRand() < 0.62) continue;
+                if (lat < 54.40 && lon > 142.65) continue;
+
                 const westDense = Math.max(0, 1.0 - (lon - z.lonMin) / Math.max(1, span));
-                localSize = (isOuterTail ? 0.48 : 0.68) + 0.50 * westDense;
-            } else if (z.mode === 'eastOkhotsk') {
-                lat = z.latMin + Math.pow(nextRand(), 0.72) * (z.latMax - z.latMin);
-                const latNorm = (lat - z.latMin) / (z.latMax - z.latMin);
-                // Живая волнистая кромка ледяного «языка» (языки и бухты льда + редкие дрейфующие льдины дальше в море)
-                const wave = Math.sin(lat * 1.25) * 0.95 + Math.cos(lat * 2.65) * 0.45;
-                const isOuterTail = nextRand() < 0.18;
-                const baseWidth = (2.2 + 3.1 * latNorm) + wave + (isOuterTail ? 1.9 : 0.0);
-                lon = z.lonMin + Math.pow(nextRand(), isOuterTail ? 1.15 : 1.75) * Math.max(1.2, baseWidth);
-                const kurilRidgeLat = 43.95 + (lon - 145.4) * 0.44;
-                if (lon > 145.3 && lat < kurilRidgeLat + 0.55) continue;
-                const shoreProx = Math.max(0, 1.0 - (lon - z.lonMin) / Math.max(1.2, baseWidth));
-                localSize = (isOuterTail ? 0.38 : 0.52) + 0.60 * (0.60 * shoreProx + 0.40 * latNorm);
-            } else if (z.mode === 'tatarNorth') {
-                lat = z.latMin + Math.pow(nextRand(), 0.55) * (z.latMax - z.latMin);
-                lon = z.lonMin + Math.pow(nextRand(), 0.72) * (z.lonMax - z.lonMin);
+                localSize = (isOuterTail ? 0.50 : 0.66) + 0.44 * westDense;
+            } else if (z.mode === 'tatarSouth') {
+                // Плавный редкий шлейф от низа Татарского пролива вниз вдоль берега ДВ (через Сов. Гавань до ~46.5°N)
+                lat = z.latMin + Math.pow(nextRand(), 0.46) * (z.latMax - z.latMin);
                 const latNorm = (lat - z.latMin) / Math.max(0.1, z.latMax - z.latMin);
-                localSize = 0.48 + 0.65 * latNorm;
+                // Чем южнее по ДВ, тем реже и мельче (без фанатизма!)
+                if (lat < 48.6 && nextRand() < 0.48) continue;
+                // Привязываем долготу к линии материкового берега (от ~140.6 у 50.5°N до ~138.6 у 46.5°N)
+                const coastApproxLon = 138.45 + latNorm * 2.15;
+                const widthDeg = 0.45 + latNorm * 0.85;
+                lon = coastApproxLon + Math.pow(nextRand(), 1.45) * widthDeg;
+                localSize = 0.46 + 0.52 * latNorm;
             } else if (z.mode === 'hokkaidoRyu') {
-                lat = z.latMin + Math.pow(nextRand(), 0.78) * (z.latMax - z.latMin);
-                lon = z.lonMin + Math.pow(nextRand(), 1.25) * (z.lonMax - z.lonMin);
-                // Не залезаем на сушу Хоккайдо (северо-восточный берег идёт от 141.8,45.4 к 145.6,43.8) и на Курилы
-                const hokkaidoCoastLat = 45.45 - (lon - 141.8) * 0.42;
-                if (lon < 145.6 && lat < hokkaidoCoastLat + 0.35) continue;
-                const kurilLineLat = 43.95 + (lon - 145.4) * 0.44;
-                if (lon >= 145.2 && lat < kurilLineLat + 0.48) continue;
-                localSize = 0.65 + 0.45 * nextRand();
+                // Более выразительный прибрежный лёд (рюхё) плотно вдоль северного/северо-восточного берега Японии
+                lon = 142.28 + nextRand() * (145.32 - 142.28);
+                const coastLat = getHokkaidoNorthCoastLat(lon);
+                // Узкая плотная полоса от берега (0.09° .. 0.65° на север), чуть шире к Сиретоко (восток)
+                const eastBoost = Math.max(0, (lon - 143.5) / 1.8) * 0.22;
+                const latOffset = 0.09 + Math.pow(nextRand(), 1.80) * (0.48 + eastBoost);
+                lat = coastLat + latOffset;
+                const shoreProx = Math.max(0, 1.0 - latOffset / (0.62 + eastBoost));
+                localSize = 0.56 + 0.48 * shoreProx;
+            } else if (z.mode === 'southKurils') {
+                // Немного дрейфующих льдин вдоль охотской (северо-западной) стороны южных Курил (Кунашир и Итуруп)
+                lon = 145.35 + Math.pow(nextRand(), 1.25) * (148.60 - 145.35);
+                const ridgeLat = 43.92 + (lon - 145.35) * 0.46;
+                const latOffset = 0.14 + Math.pow(nextRand(), 1.65) * 0.62;
+                lat = ridgeLat + latOffset;
+                localSize = 0.54 + 0.42 * nextRand();
             } else {
-                // Закрытые заливы и бухты Приморья (только близко к берегу — открытое Японское море чистое!)
                 lat = z.latMin + nextRand() * (z.latMax - z.latMin);
                 lon = z.lonMin + nextRand() * (z.lonMax - z.lonMin);
             }
 
             const [fx, fz] = lonLatToXZ(lon, lat);
             const landH = getAnyLandElevation(fx, fz);
-            if (landH > -0.35) continue;
-            // Для бухт Приморья держим лёд строго на мелководье/в заливах у берега (без вылезания в открытое Японское море)
+            if (landH > (z.shorePad < 0.45 ? -0.14 : -0.35)) continue;
+            // Для shantarSea держимся снаружи от прибрежной припай-корки (корку строит tatarIce)
+            if (z.mode === 'shantarSea' && landH > -0.98) continue;
+            // Для спуска вдоль ДВ (южнее 49.5°N) держимся тонкой цепочкой ближе к материковому берегу
+            if (z.mode === 'tatarSouth' && lat < 49.55 && landH < -1.45) continue;
             if (z.mode === 'vladBays' && landH < -1.15) continue;
 
-            const sx = (0.82 + nextRand() * 1.15) * z.sizeScale * localSize;
-            const sz = (0.82 + nextRand() * 1.15) * z.sizeScale * localSize;
-            const approxRad = Math.max(sx, sz) * 1.08;
+            const sx = (0.78 + nextRand() * 0.92) * z.sizeScale * localSize;
+            const sz = (0.78 + nextRand() * 0.92) * z.sizeScale * localSize;
+            const approxRad = Math.max(sx, sz) * 1.06;
 
-            // Анти-коллизия: запрещаем льдинам наползать друг на друга (устраняет наслоение и рябь!)
+            if (!isS1FloeClearOfLand(fx, fz, approxRad, z.shorePad)) continue;
+            if ((z.mode === 'shantarSea' || z.mode === 'northOkhotsk') && !isClearOfShantarIslands(fx, fz, approxRad)) continue;
+
+            // Для Японии проверяем точное прилегание без залезания на сушу Хоккайдо и Кунашира
+            if (z.mode === 'hokkaidoRyu') {
+                if (isPointInPolygon(fx, fz, hokkaidoPolyXZ) || isPointInPolygon(fx, fz, kunashirPolyXZ)) continue;
+                const dHok = distToPolyRingXZ(fx, fz, hokkaidoPolyXZ);
+                if (dHok < approxRad * 0.85 + 0.25 || dHok > approxRad + 7.2) continue;
+                if (distToPolyRingXZ(fx, fz, kunashirPolyXZ) < approxRad + 0.35) continue;
+            }
+            // Для южных Курил проверяем, чтобы льдины лежали рядом с Кунаширом/Итурупом без наезда на острова
+            if (z.mode === 'southKurils') {
+                if (isPointInPolygon(fx, fz, hokkaidoPolyXZ) || isPointInPolygon(fx, fz, kunashirPolyXZ) || isPointInPolygon(fx, fz, iturupPolyXZ)) continue;
+                const dKun = distToPolyRingXZ(fx, fz, kunashirPolyXZ);
+                const dItu = distToPolyRingXZ(fx, fz, iturupPolyXZ);
+                const minK = Math.min(dKun, dItu);
+                if (minK < approxRad * 0.85 + 0.35 || minK > approxRad + 8.5) continue;
+            }
+
+            // Не перекрываемся с единым Восточно-Сахалинским поясом (seaIceFloes)
             let overlaps = false;
+            if (typeof seaIceFloes !== 'undefined' && seaIceFloes.length > 0 && (z.mode === 'northOkhotsk' || z.mode === 'hokkaidoRyu')) {
+                for (let k = 0; k < seaIceFloes.length; k++) {
+                    const o = seaIceFloes[k];
+                    const minD = (approxRad + o.rad) * 1.18 + 0.55;
+                    const dx = fx - o.x;
+                    const dz = fz - o.z;
+                    if (dx * dx + dz * dz < minD * minD) {
+                        overlaps = true;
+                        break;
+                    }
+                }
+            }
+            if (overlaps) continue;
+
             for (let k = 0; k < s1SeaIceFloes.length; k++) {
                 const o = s1SeaIceFloes[k];
-                const minD = (approxRad + o.rad) * 0.94;
+                const minD = (approxRad + o.rad) * z.minGapMult + z.minGapAdd;
                 const dx = fx - o.x;
                 const dz = fz - o.z;
                 if (dx * dx + dz * dz < minD * minD) {
@@ -372,7 +608,12 @@ function buildSakhalin1SeaIce() {
             }
             if (overlaps) continue;
 
-            const yLayer = 0.09 + (placed % 9) * 0.012;
+            const yLayer = 0.088 + (placed % 4) * 0.003;
+            // Часть льдин в открытом море и на кромке пролива плавно переплывает/дрейфует,
+            // а прибрежные (Шантары, Япония, бухты) мягко подёргиваются на месте
+            const isDrifter = (z.mode === 'northOkhotsk' && nextRand() < 0.55) ||
+                              (z.mode === 'tatarSouth' && nextRand() < 0.65) ||
+                              (z.mode === 'shantarSea' && lon > 138.6 && nextRand() < 0.30);
 
             const floe = {
                 x: fx,
@@ -380,10 +621,17 @@ function buildSakhalin1SeaIce() {
                 yBase: yLayer,
                 rad: approxRad,
                 rotY: nextRand() * Math.PI * 2,
-                rotSpeed: (nextRand() - 0.5) * 0.10,
+                rotSpeed: 0,
                 scaleX: sx,
                 scaleZ: sz,
-                phase: nextRand() * Math.PI * 2
+                phase: nextRand() * Math.PI * 2,
+                zoneMode: z.mode,
+                shorePad: z.shorePad,
+                isDrifter: isDrifter,
+                driftAmpX: isDrifter ? (0.48 + nextRand() * 0.62) : (0.12 + nextRand() * 0.10),
+                driftAmpZ: isDrifter ? (0.52 + nextRand() * 0.72) : (0.12 + nextRand() * 0.10),
+                driftFreq: isDrifter ? (0.11 + nextRand() * 0.09) : (0.30 + nextRand() * 0.16),
+                yawAmp: isDrifter ? (0.06 + nextRand() * 0.08) : 0.018
             };
             s1SeaIceFloes.push(floe);
 
@@ -402,11 +650,165 @@ function buildSakhalin1SeaIce() {
     s1SeaIceMesh.instanceMatrix.needsUpdate = true;
     if (s1SeaIceMesh.instanceColor) s1SeaIceMesh.instanceColor.needsUpdate = true;
     sakhalin1Group.add(s1SeaIceMesh);
+
+    // =========================================================================
+    // СЛОЙ B (ЗИМА + ДЕНЬ): чистый дневной лёд (Шантары, Аян, Николаевск-на-Амуре; мало в океане)
+    // =========================================================================
+    const dayFloeCount = 320;
+    const dayIceMat = iceMat.clone();
+    dayIceMat.color.setHex(0x5aa3d6);
+    dayIceMat.roughness = 0.62;
+    dayIceMat.opacity = isWinterMode ? 1.0 : 0.0;
+    s1SeaIceDayMesh = new THREE.InstancedMesh(iceGeo, dayIceMat, dayFloeCount);
+    s1SeaIceDayMesh.visible = isWinterMode;
+    s1SeaIceDayFloes = [];
+
+    let daySeed = 88421;
+    function nextDayRand() {
+        daySeed = (daySeed * 1664525 + 1013904223) >>> 0;
+        return daySeed / 4294967296;
+    }
+
+    const dayZones = [
+        { lonMin: 135.20, lonMax: 144.80, latMin: 53.20, latMax: 58.10, quota: 98,  mode: 'northOkhotsk', sizeScale: 1.58 },
+        { lonMin: 139.85, lonMax: 142.85, latMin: 52.85, latMax: 54.95, quota: 44,  mode: 'sakhalinBay',  sizeScale: 1.15 },
+        { lonMin: 142.85, lonMax: 147.80, latMin: 45.80, latMax: 53.40, quota: 70,  mode: 'eastOkhotsk',  sizeScale: 1.34 },
+        { lonMin: 143.75, lonMax: 147.10, latMin: 44.30, latMax: 45.75, quota: 18,  mode: 'hokkaidoRyu',  sizeScale: 1.18 },
+        { lonMin: 131.35, lonMax: 133.15, latMin: 42.65, latMax: 43.42, quota: 11,  mode: 'vladBays',     sizeScale: 0.62 }
+    ];
+
+    let dayPlaced = 0;
+    dayZones.forEach(z => {
+        let zonePlaced = 0;
+        let attempts = 0;
+        while (zonePlaced < z.quota && dayPlaced < dayFloeCount && attempts < 9500) {
+            attempts++;
+            let lat;
+            let lon;
+            let localSize = 1.0;
+
+            if (z.mode === 'northOkhotsk') {
+                lat = z.latMin + Math.pow(nextDayRand(), 1.35) * (z.latMax - z.latMin);
+                const wave = Math.sin(lat * 1.15) * 0.70 + Math.cos(lat * 2.4) * 0.30;
+                const isOuterTail = nextDayRand() < 0.06;
+                const span = (isOuterTail ? 9.2 : 6.6) + wave;
+                lon = z.lonMin + Math.pow(nextDayRand(), isOuterTail ? 1.35 : 2.05) * span;
+                const northCoastCap = lon <= 143.2 ? 58.10 : (58.10 - (lon - 143.2) * 0.35);
+                if (lat > northCoastCap) continue;
+                if ((lat > 57.05 || (lat > 56.45 && lon > 140.8)) && nextDayRand() < 0.78) continue;
+                const westDense = Math.max(0, 1.0 - (lon - z.lonMin) / Math.max(1, span));
+                localSize = (isOuterTail ? 0.45 : 0.62) + 0.48 * westDense;
+            } else if (z.mode === 'sakhalinBay') {
+                lat = z.latMin + nextDayRand() * (z.latMax - z.latMin);
+                lon = z.lonMin + nextDayRand() * (z.lonMax - z.lonMin);
+                localSize = 0.62 + 0.52 * nextDayRand();
+            } else if (z.mode === 'eastOkhotsk') {
+                lat = z.latMin + Math.pow(nextDayRand(), 0.74) * (z.latMax - z.latMin);
+                const latNorm = (lat - z.latMin) / (z.latMax - z.latMin);
+                let coastBaseLon = 143.15;
+                if (lat < 47.25) coastBaseLon = 143.48;
+                else if (lat < 48.25) coastBaseLon = 143.18;
+                else if (lat < 50.0) coastBaseLon = 142.85;
+                const wave = Math.sin(lat * 1.25) * 0.65 + Math.cos(lat * 2.65) * 0.30;
+                const isOuterTail = nextDayRand() < 0.08;
+                const baseWidth = (1.5 + 2.2 * latNorm) + wave + (isOuterTail ? 1.4 : 0.0);
+                lon = coastBaseLon + Math.pow(nextDayRand(), isOuterTail ? 1.25 : 1.85) * Math.max(1.0, baseWidth);
+                const kurilRidgeLat = 43.95 + (lon - 145.4) * 0.44;
+                if (lon > 145.3 && lat < kurilRidgeLat + 0.55) continue;
+                const shoreProx = Math.max(0, 1.0 - (lon - coastBaseLon) / Math.max(1.2, baseWidth));
+                localSize = (isOuterTail ? 0.44 : 0.56) + 0.52 * (0.55 * shoreProx + 0.45 * latNorm) * (0.82 + nextDayRand() * 0.36);
+            } else if (z.mode === 'hokkaidoRyu') {
+                lat = z.latMin + Math.pow(nextDayRand(), 0.78) * (z.latMax - z.latMin);
+                lon = z.lonMin + Math.pow(nextDayRand(), 1.25) * (z.lonMax - z.lonMin);
+                const hokkaidoCoastLat = 45.45 - (lon - 141.8) * 0.42;
+                if (lon < 145.6 && lat < hokkaidoCoastLat + 0.35) continue;
+                const kurilLineLat = 43.95 + (lon - 145.4) * 0.44;
+                if (lon >= 145.2 && lat < kurilLineLat + 0.48) continue;
+                localSize = 0.65 + 0.45 * nextDayRand();
+            } else {
+                lat = z.latMin + nextDayRand() * (z.latMax - z.latMin);
+                lon = z.lonMin + nextDayRand() * (z.lonMax - z.lonMin);
+            }
+
+            const [fx, fz] = lonLatToXZ(lon, lat);
+            const landH = getAnyLandElevation(fx, fz);
+            if (landH > -0.35) continue;
+            if (z.mode === 'vladBays' && landH < -1.15) continue;
+
+            const sx = (0.76 + nextDayRand() * 0.98) * z.sizeScale * localSize;
+            const sz = (0.76 + nextDayRand() * 0.98) * z.sizeScale * localSize;
+            const approxRad = Math.max(sx, sz) * 1.15;
+            if (!isS1FloeClearOfLand(fx, fz, approxRad)) continue;
+
+            let overlaps = false;
+            for (let k = 0; k < s1SeaIceDayFloes.length; k++) {
+                const o = s1SeaIceDayFloes[k];
+                const minD = (approxRad + o.rad) * 1.18 + 0.62;
+                const dx = fx - o.x;
+                const dz = fz - o.z;
+                if (dx * dx + dz * dz < minD * minD) {
+                    overlaps = true;
+                    break;
+                }
+            }
+            if (overlaps) continue;
+
+            const yLayer = 0.092 + (dayPlaced % 4) * 0.003;
+            const floe = {
+                x: fx,
+                z: fz,
+                yBase: yLayer,
+                rad: approxRad,
+                rotY: nextDayRand() * Math.PI * 2,
+                rotSpeed: 0,
+                scaleX: sx,
+                scaleZ: sz,
+                phase: nextDayRand() * Math.PI * 2,
+                zoneMode: z.mode
+            };
+            s1SeaIceDayFloes.push(floe);
+
+            _iceDummy.position.set(floe.x, floe.yBase, floe.z);
+            _iceDummy.rotation.set(0, floe.rotY, 0);
+            _iceDummy.scale.set(floe.scaleX, 1, floe.scaleZ);
+            _iceDummy.updateMatrix();
+            s1SeaIceDayMesh.setMatrixAt(dayPlaced, _iceDummy.matrix);
+            s1SeaIceDayMesh.setColorAt(dayPlaced, icePalette[dayPlaced % icePalette.length]);
+            dayPlaced++;
+            zonePlaced++;
+        }
+    });
+
+    s1SeaIceDayMesh.count = dayPlaced;
+    s1SeaIceDayMesh.instanceMatrix.needsUpdate = true;
+    if (s1SeaIceDayMesh.instanceColor) s1SeaIceDayMesh.instanceColor.needsUpdate = true;
+    sakhalin1Group.add(s1SeaIceDayMesh);
 }
 
 function updateSakhalin1SeaIce(dt, elapsed) {
     const wMix = (typeof winterMix !== 'undefined') ? winterMix : (isWinterMode ? 1.0 : 0.0);
-    if (wMix <= 0.01 || !s1SeaIceMesh || !s1SeaIceMesh.visible) return;
+    if (!s1SeaIceMesh && !s1SeaIceDayMesh) return;
+
+    const mlRaw = (typeof mainlandFade !== 'undefined') ? mainlandFade.alpha : (isFarEastProject() ? 1 : 0);
+    const mlVisual = mlRaw * mlRaw * (3.0 - 2.0 * mlRaw);
+    const rawS1 = (typeof projectCrossfade !== 'undefined') ? projectCrossfade.s1Alpha : (isFarEastProject() ? 1 : 0);
+    const iceBase = wMix * wMix * (3.0 - 2.0 * wMix) * mlVisual * rawS1;
+    const nightEase = nightMix * nightMix * (3.0 - 2.0 * nightMix);
+    const dayEase = 1.0 - nightEase;
+
+    if (s1SeaIceMesh && s1SeaIceMesh.material) {
+        const nOp = iceBase * nightEase;
+        s1SeaIceMesh.visible = nOp > 0.015;
+        s1SeaIceMesh.material.opacity = nOp;
+        s1SeaIceMesh.material.depthWrite = nOp > 0.92;
+    }
+    if (s1SeaIceDayMesh && s1SeaIceDayMesh.material) {
+        const dOp = iceBase * dayEase;
+        s1SeaIceDayMesh.visible = dOp > 0.015;
+        s1SeaIceDayMesh.material.opacity = dOp;
+        s1SeaIceDayMesh.material.depthWrite = dOp > 0.92;
+    }
+    if (wMix <= 0.01) return;
 
     const iceMix = (typeof tatarIce !== 'undefined') ? tatarIce.fastIceMix : 0.0;
     const ships = [];
@@ -416,63 +818,165 @@ function updateSakhalin1SeaIce(dt, elapsed) {
     if (typeof farEastAlive !== 'undefined' && farEastAlive.ferryGroup && farEastAlive.ferryGroup.visible) {
         ships.push({ x: farEastAlive.ferryGroup.position.x, z: farEastAlive.ferryGroup.position.z, r: 4.5 });
     }
-
     const fastZone = (typeof tatarIce !== 'undefined' && tatarIce.boundsXZ) ? tatarIce.boundsXZ : null;
 
-    for (let i = 0; i < s1SeaIceFloes.length; i++) {
-        const floe = s1SeaIceFloes[i];
-        if (floe.pushX === undefined) { floe.pushX = 0; floe.pushZ = 0; }
-        floe.rotY += dt * floe.rotSpeed;
+    // 1) Анимация ночного слоя (часть льдин мягко подёргивается на месте, часть плавно дрейфует без заезда на берег)
+    if (s1SeaIceMesh && s1SeaIceMesh.visible) {
+        for (let i = 0; i < s1SeaIceFloes.length; i++) {
+            const floe = s1SeaIceFloes[i];
+            if (floe.pushX === undefined) { floe.pushX = 0; floe.pushZ = 0; }
 
-        const driftX = floe.x + Math.sin(elapsed * 0.35 + floe.phase) * 0.45;
-        const driftZ = floe.z + Math.cos(elapsed * 0.30 + floe.phase) * 0.45;
-        let curX = driftX + floe.pushX;
-        let curZ = driftZ + floe.pushZ;
-
-        // Раздвигаем дрейфующие льдины в стороны от корпуса танкера S1 и парома
-        let pushed = false;
-        for (let s = 0; s < ships.length; s++) {
-            const sh = ships[s];
-            const dx = curX - sh.x;
-            const dz = curZ - sh.z;
-            const distSq = dx * dx + dz * dz;
-            if (distSq < sh.r * sh.r) {
-                const dist = Math.sqrt(distSq) || 0.05;
-                const nx = dx / dist;
-                const nz = dz / dist;
-                const targetPush = (sh.r - dist) * 1.18;
-                floe.pushX += nx * targetPush * Math.min(1, dt * 8.5);
-                floe.pushZ += nz * targetPush * Math.min(1, dt * 8.5);
-                pushed = true;
+            const ampX = floe.driftAmpX !== undefined ? floe.driftAmpX : 0.24;
+            const ampZ = floe.driftAmpZ !== undefined ? floe.driftAmpZ : 0.24;
+            const freq = floe.driftFreq !== undefined ? floe.driftFreq : 0.32;
+            const offX = Math.sin(elapsed * freq + floe.phase) * ampX;
+            const offZ = Math.cos(elapsed * (freq * 0.86) + floe.phase * 1.2) * ampZ;
+            let driftX = floe.x + offX;
+            let driftZ = floe.z + offZ;
+            if (floe.isDrifter && !isS1FloeClearOfLand(driftX, driftZ, floe.rad * 0.82, floe.shorePad || 0.5)) {
+                driftX = floe.x + offX * 0.22;
+                driftZ = floe.z + offZ * 0.22;
             }
-        }
-        if (!pushed) {
-            const relax = Math.min(1, dt * 0.55);
-            floe.pushX += (0 - floe.pushX) * relax;
-            floe.pushZ += (0 - floe.pushZ) * relax;
-        }
+            let curX = driftX + floe.pushX;
+            let curZ = driftZ + floe.pushZ;
 
-        // Внутри зоны ночного сплошного припая дрейфующие льдины плавно «сливаются» с припаем (без мерцания)
-        let zoneScale = 1.0;
-        if (iceMix > 0.02 && fastZone) {
-            const inTatar = floe.x >= fastZone.minX && floe.x <= fastZone.maxX &&
-                            floe.z >= fastZone.minZ && floe.z <= fastZone.maxZ;
-            if (inTatar) {
-                zoneScale = Math.max(0.001, 1.0 - iceMix * 0.98);
+            let pushed = false;
+            for (let s = 0; s < ships.length; s++) {
+                const sh = ships[s];
+                const dx = curX - sh.x;
+                const dz = curZ - sh.z;
+                const distSq = dx * dx + dz * dz;
+                if (distSq < sh.r * sh.r) {
+                    const dist = Math.sqrt(distSq) || 0.05;
+                    const nx = dx / dist;
+                    const nz = dz / dist;
+                    const targetPush = (sh.r - dist) * 1.15;
+                    const cpx = floe.pushX + nx * targetPush * Math.min(1, dt * 8.0);
+                    const cpz = floe.pushZ + nz * targetPush * Math.min(1, dt * 8.0);
+                    if (isS1FloeClearOfLand(driftX + cpx, driftZ + cpz, floe.rad * 0.85, floe.shorePad || 0.5)) {
+                        floe.pushX = cpx;
+                        floe.pushZ = cpz;
+                    }
+                    pushed = true;
+                }
             }
-        }
+            if (!pushed) {
+                const relax = Math.min(1, dt * 0.55);
+                floe.pushX += (0 - floe.pushX) * relax;
+                floe.pushZ += (0 - floe.pushZ) * relax;
+            }
 
-        _iceDummy.position.set(
-            driftX + floe.pushX,
-            (floe.yBase || 0.09) + Math.sin(elapsed * 1.3 + floe.phase) * 0.012,
-            driftZ + floe.pushZ
-        );
-        _iceDummy.rotation.set(0, floe.rotY, 0);
-        _iceDummy.scale.set(floe.scaleX * zoneScale, zoneScale, floe.scaleZ * zoneScale);
-        _iceDummy.updateMatrix();
-        s1SeaIceMesh.setMatrixAt(i, _iceDummy.matrix);
+            // Прячем только те редкие льдины, которые попали в само сплошное ядро припая (не трогаем плавные северную и южную кромки!)
+            let zoneScale = 1.0;
+            if (iceMix > 0.02 && fastZone && floe.zoneMode !== 'tatarSouth') {
+                const corePadZ = (fastZone.maxZ - fastZone.minZ) * 0.22;
+                const inCore = floe.x >= fastZone.minX + 1.5 && floe.x <= fastZone.maxX - 1.5 &&
+                               floe.z >= fastZone.minZ + corePadZ && floe.z <= fastZone.maxZ - corePadZ;
+                if (inCore) {
+                    zoneScale = Math.max(0.001, 1.0 - iceMix * 0.98);
+                }
+            }
+
+            const yawOsc = floe.yawAmp ? Math.sin(elapsed * (freq * 0.72) + floe.phase) * floe.yawAmp : 0;
+            _iceDummy.position.set(
+                driftX + floe.pushX,
+                (floe.yBase || 0.088) + Math.sin(elapsed * 1.25 + floe.phase) * 0.010,
+                driftZ + floe.pushZ
+            );
+            _iceDummy.rotation.set(0, floe.rotY + yawOsc, 0);
+            _iceDummy.scale.set(floe.scaleX * zoneScale, zoneScale, floe.scaleZ * zoneScale);
+            _iceDummy.updateMatrix();
+            s1SeaIceMesh.setMatrixAt(i, _iceDummy.matrix);
+        }
+        s1SeaIceMesh.instanceMatrix.needsUpdate = true;
     }
-    s1SeaIceMesh.instanceMatrix.needsUpdate = true;
+
+    // 2) Анимация дневного слоя (плавное покачивание + разведение без вращения и без заезда на берег)
+    if (s1SeaIceDayMesh && s1SeaIceDayMesh.visible) {
+        const nDay = s1SeaIceDayFloes.length;
+        for (let i = 0; i < nDay; i++) {
+            const floe = s1SeaIceDayFloes[i];
+            if (floe.pushX === undefined) { floe.pushX = 0; floe.pushZ = 0; }
+
+            const driftX = floe.x + Math.sin(elapsed * 0.35 + floe.phase) * 0.26;
+            const driftZ = floe.z + Math.cos(elapsed * 0.30 + floe.phase) * 0.26;
+            let curX = driftX + floe.pushX;
+            let curZ = driftZ + floe.pushZ;
+
+            let pushed = false;
+            for (let s = 0; s < ships.length; s++) {
+                const sh = ships[s];
+                const dx = curX - sh.x;
+                const dz = curZ - sh.z;
+                const distSq = dx * dx + dz * dz;
+                if (distSq < sh.r * sh.r) {
+                    const dist = Math.sqrt(distSq) || 0.05;
+                    const nx = dx / dist;
+                    const nz = dz / dist;
+                    const targetPush = (sh.r - dist) * 1.15;
+                    const cpx = floe.pushX + nx * targetPush * Math.min(1, dt * 8.0);
+                    const cpz = floe.pushZ + nz * targetPush * Math.min(1, dt * 8.0);
+                    if (isS1FloeClearOfLand(driftX + cpx, driftZ + cpz, floe.rad * 0.85)) {
+                        floe.pushX = cpx;
+                        floe.pushZ = cpz;
+                    }
+                    pushed = true;
+                }
+            }
+            if (!pushed) {
+                const relax = Math.min(1, dt * 0.50);
+                floe.pushX += (0 - floe.pushX) * relax;
+                floe.pushZ += (0 - floe.pushZ) * relax;
+            }
+            floe._driftX = driftX;
+            floe._driftZ = driftZ;
+            floe._curX = driftX + floe.pushX;
+            floe._curZ = driftZ + floe.pushZ;
+        }
+
+        for (let i = 0; i < nDay; i++) {
+            const a = s1SeaIceDayFloes[i];
+            for (let j = i + 1; j < nDay; j++) {
+                const b = s1SeaIceDayFloes[j];
+                const dx = a._curX - b._curX;
+                if (dx > 14 || dx < -14) continue;
+                const dz = a._curZ - b._curZ;
+                if (dz > 14 || dz < -14) continue;
+                const minDist = (a.rad + b.rad) * 1.12;
+                const distSq = dx * dx + dz * dz;
+                if (distSq < minDist * minDist) {
+                    const dist = Math.sqrt(distSq) || 0.01;
+                    const overlap = (minDist - dist) * 0.52;
+                    const nx = dx / dist;
+                    const nz = dz / dist;
+                    const wA = b.rad / (a.rad + b.rad);
+                    const wB = a.rad / (a.rad + b.rad);
+                    a.pushX += nx * overlap * wA;
+                    a.pushZ += nz * overlap * wA;
+                    b.pushX -= nx * overlap * wB;
+                    b.pushZ -= nz * overlap * wB;
+                    a._curX = a._driftX + a.pushX;
+                    a._curZ = a._driftZ + a.pushZ;
+                    b._curX = b._driftX + b.pushX;
+                    b._curZ = b._driftZ + b.pushZ;
+                }
+            }
+        }
+
+        for (let i = 0; i < nDay; i++) {
+            const floe = s1SeaIceDayFloes[i];
+            _iceDummy.position.set(
+                floe._curX,
+                (floe.yBase || 0.092) + Math.sin(elapsed * 1.3 + floe.phase) * 0.009,
+                floe._curZ
+            );
+            _iceDummy.rotation.set(0, floe.rotY, 0);
+            _iceDummy.scale.set(floe.scaleX, 1, floe.scaleZ);
+            _iceDummy.updateMatrix();
+            s1SeaIceDayMesh.setMatrixAt(i, _iceDummy.matrix);
+        }
+        s1SeaIceDayMesh.instanceMatrix.needsUpdate = true;
+    }
 }
 
 const worldClouds = {
@@ -534,14 +1038,20 @@ function buildWorldLowPolyClouds() {
     // Добавляем прямо в scene, чтобы 3D-облака жили и в «Сахалин-2», и в «Сахалин-1»!
     scene.add(worldClouds.group);
 
-    const cloudGeo = new THREE.DodecahedronGeometry(1.0, 0);
+    // Аналитический Beveled Dodecahedron (12 плоских граней + 3-сегментные скруглённые фаски и углы)
+    const _bc = {"v":[-0.485,0.6211,0.5691,0,0.4358,0.8688,0.485,0.6211,0.5691,0.2997,0.9208,0.0841,-0.2997,0.9208,0.0841,-0.2997,-0.9208,0.0841,0.2997,-0.9208,0.0841,0.485,-0.6211,0.5691,0,-0.4358,0.8688,-0.485,-0.6211,0.5691,0.485,0.6211,-0.5691,0,0.4358,-0.8688,-0.485,0.6211,-0.5691,-0.2997,0.9208,-0.0841,0.2997,0.9208,-0.0841,0.2997,-0.9208,-0.0841,-0.2997,-0.9208,-0.0841,-0.485,-0.6211,-0.5691,0,-0.4358,-0.8688,0.485,-0.6211,-0.5691,0.9208,0.0841,0.2997,0.9208,0.0841,-0.2997,0.6211,0.5691,-0.485,0.4358,0.8688,0,0.6211,0.5691,0.485,-0.9208,0.0841,-0.2997,-0.9208,0.0841,0.2997,-0.6211,0.5691,0.485,-0.4358,0.8688,0,-0.6211,0.5691,-0.485,0.6211,-0.5691,0.485,0.4358,-0.8688,0,0.6211,-0.5691,-0.485,0.9208,-0.0841,-0.2997,0.9208,-0.0841,0.2997,-0.6211,-0.5691,-0.485,-0.4358,-0.8688,0,-0.6211,-0.5691,0.485,-0.9208,-0.0841,0.2997,-0.9208,-0.0841,-0.2997,0.0841,-0.2997,0.9208,0.5691,-0.485,0.6211,0.8688,0,0.4358,0.5691,0.485,0.6211,0.0841,0.2997,0.9208,-0.5691,-0.485,0.6211,-0.0841,-0.2997,0.9208,-0.0841,0.2997,0.9208,-0.5691,0.485,0.6211,-0.8688,0,0.4358,0.5691,-0.485,-0.6211,0.0841,-0.2997,-0.9208,0.0841,0.2997,-0.9208,0.5691,0.485,-0.6211,0.8688,0,-0.4358,-0.0841,-0.2997,-0.9208,-0.5691,-0.485,-0.6211,-0.8688,0,-0.4358,-0.5691,0.485,-0.6211,-0.0841,0.2997,-0.9208,-0.0339,0.4021,0.9029,-0.5189,0.5874,0.6031,-0.0633,0.3546,0.921,-0.5483,0.5399,0.6213,0.5189,0.5874,0.6031,0.0339,0.4021,0.9029,0.5483,0.5399,0.6213,0.0633,0.3546,0.921,0.3546,0.921,0.0633,0.5399,0.6213,0.5483,0.4021,0.9029,0.0339,0.5874,0.6031,0.5189,-0.2997,0.942,0.0294,0.2997,0.942,0.0294,-0.2997,0.942,-0.0294,0.2997,0.942,-0.0294,-0.5399,0.6213,0.5483,-0.3546,0.921,0.0633,-0.5874,0.6031,0.5189,-0.4021,0.9029,0.0339,0.2997,-0.942,0.0294,-0.2997,-0.942,0.0294,0.2997,-0.942,-0.0294,-0.2997,-0.942,-0.0294,0.5399,-0.6213,0.5483,0.3546,-0.921,0.0633,0.5874,-0.6031,0.5189,0.4021,-0.9029,0.0339,0.0339,-0.4021,0.9029,0.5189,-0.5874,0.6031,0.0633,-0.3546,0.921,0.5483,-0.5399,0.6213,-0.5189,-0.5874,0.6031,-0.0339,-0.4021,0.9029,-0.5483,-0.5399,0.6213,-0.0633,-0.3546,0.921,-0.3546,-0.921,0.0633,-0.5399,-0.6213,0.5483,-0.4021,-0.9029,0.0339,-0.5874,-0.6031,0.5189,0.0339,0.4021,-0.9029,0.5189,0.5874,-0.6031,0.0633,0.3546,-0.921,0.5483,0.5399,-0.6213,-0.5189,0.5874,-0.6031,-0.0339,0.4021,-0.9029,-0.5483,0.5399,-0.6213,-0.0633,0.3546,-0.921,-0.3546,0.921,-0.0633,-0.5399,0.6213,-0.5483,-0.4021,0.9029,-0.0339,-0.5874,0.6031,-0.5189,0.5399,0.6213,-0.5483,0.3546,0.921,-0.0633,0.5874,0.6031,-0.5189,0.4021,0.9029,-0.0339,-0.5399,-0.6213,-0.5483,-0.3546,-0.921,-0.0633,-0.5874,-0.6031,-0.5189,-0.4021,-0.9029,-0.0339,-0.0339,-0.4021,-0.9029,-0.5189,-0.5874,-0.6031,-0.0633,-0.3546,-0.921,-0.5483,-0.5399,-0.6213,0.5189,-0.5874,-0.6031,0.0339,-0.4021,-0.9029,0.5483,-0.5399,-0.6213,0.0633,-0.3546,-0.921,0.3546,-0.921,-0.0633,0.5399,-0.6213,-0.5483,0.4021,-0.9029,-0.0339,0.5874,-0.6031,-0.5189,0.942,0.0294,-0.2997,0.942,0.0294,0.2997,0.942,-0.0294,-0.2997,0.942,-0.0294,0.2997,0.6213,0.5483,-0.5399,0.921,0.0633,-0.3546,0.6031,0.5189,-0.5874,0.9029,0.0339,-0.4021,0.921,0.0633,0.3546,0.6213,0.5483,0.5399,0.9029,0.0339,0.4021,0.6031,0.5189,0.5874,-0.942,0.0294,0.2997,-0.942,0.0294,-0.2997,-0.942,-0.0294,0.2997,-0.942,-0.0294,-0.2997,-0.6213,0.5483,0.5399,-0.921,0.0633,0.3546,-0.6031,0.5189,0.5874,-0.9029,0.0339,0.4021,-0.921,0.0633,-0.3546,-0.6213,0.5483,-0.5399,-0.9029,0.0339,-0.4021,-0.6031,0.5189,-0.5874,0.921,-0.0633,-0.3546,0.6213,-0.5483,-0.5399,0.9029,-0.0339,-0.4021,0.6031,-0.5189,-0.5874,0.6213,-0.5483,0.5399,0.921,-0.0633,0.3546,0.6031,-0.5189,0.5874,0.9029,-0.0339,0.4021,-0.921,-0.0633,0.3546,-0.6213,-0.5483,0.5399,-0.9029,-0.0339,0.4021,-0.6031,-0.5189,0.5874,-0.6213,-0.5483,-0.5399,-0.921,-0.0633,-0.3546,-0.6031,-0.5189,-0.5874,-0.9029,-0.0339,-0.4021,0.0294,-0.2997,0.942,0.0294,0.2997,0.942,-0.0294,-0.2997,0.942,-0.0294,0.2997,0.942,0.0294,0.2997,-0.942,0.0294,-0.2997,-0.942,-0.0294,0.2997,-0.942,-0.0294,-0.2997,-0.942,-0.5774,-0.5774,-0.5774,-0.5774,-0.5774,0.5774,-0.5774,0.5774,-0.5774,-0.5774,0.5774,0.5774,0.5774,-0.5774,-0.5774,0.5774,-0.5774,0.5774,0.5774,0.5774,-0.5774,0.5774,0.5774,0.5774,0,-0.3568,-0.9342,0,-0.3568,0.9342,0,0.3568,-0.9342,0,0.3568,0.9342,-0.3568,-0.9342,0,-0.3568,0.9342,0,0.3568,-0.9342,0,0.3568,0.9342,0,-0.9342,0,-0.3568,0.9342,0,-0.3568,-0.9342,0,0.3568,0.9342,0,0.3568],"n":[0,0.851,0.526,0,0.851,0.526,0,0.851,0.526,0,0.851,0.526,0,0.851,0.526,0,-0.851,0.526,0,-0.851,0.526,0,-0.851,0.526,0,-0.851,0.526,0,-0.851,0.526,0,0.851,-0.526,0,0.851,-0.526,0,0.851,-0.526,0,0.851,-0.526,0,0.851,-0.526,0,-0.851,-0.526,0,-0.851,-0.526,0,-0.851,-0.526,0,-0.851,-0.526,0,-0.851,-0.526,0.851,0.526,0,0.851,0.526,0,0.851,0.526,0,0.851,0.526,0,0.851,0.526,0,-0.851,0.526,0,-0.851,0.526,0,-0.851,0.526,0,-0.851,0.526,0,-0.851,0.526,0,0.851,-0.526,0,0.851,-0.526,0,0.851,-0.526,0,0.851,-0.526,0,0.851,-0.526,0,-0.851,-0.526,0,-0.851,-0.526,0,-0.851,-0.526,0,-0.851,-0.526,0,-0.851,-0.526,0,0.526,0,0.851,0.526,0,0.851,0.526,0,0.851,0.526,0,0.851,0.526,0,0.851,-0.526,0,0.851,-0.526,0,0.851,-0.526,0,0.851,-0.526,0,0.851,-0.526,0,0.851,0.526,0,-0.851,0.526,0,-0.851,0.526,0,-0.851,0.526,0,-0.851,0.526,0,-0.851,-0.526,0,-0.851,-0.526,0,-0.851,-0.526,0,-0.851,-0.526,0,-0.851,-0.526,0,-0.851,-0.212,0.64,0.739,-0.212,0.64,0.739,-0.396,0.343,0.852,-0.396,0.343,0.852,0.212,0.64,0.739,0.212,0.64,0.739,0.396,0.343,0.852,0.396,0.343,0.852,0.343,0.852,0.396,0.343,0.852,0.396,0.64,0.739,0.212,0.64,0.739,0.212,0,0.983,0.183,0,0.983,0.183,0,0.983,-0.183,0,0.983,-0.183,-0.343,0.852,0.396,-0.343,0.852,0.396,-0.64,0.739,0.212,-0.64,0.739,0.212,0,-0.983,0.183,0,-0.983,0.183,0,-0.983,-0.183,0,-0.983,-0.183,0.343,-0.852,0.396,0.343,-0.852,0.396,0.64,-0.739,0.212,0.64,-0.739,0.212,0.212,-0.64,0.739,0.212,-0.64,0.739,0.396,-0.343,0.852,0.396,-0.343,0.852,-0.212,-0.64,0.739,-0.212,-0.64,0.739,-0.396,-0.343,0.852,-0.396,-0.343,0.852,-0.343,-0.852,0.396,-0.343,-0.852,0.396,-0.64,-0.739,0.212,-0.64,-0.739,0.212,0.212,0.64,-0.739,0.212,0.64,-0.739,0.396,0.343,-0.852,0.396,0.343,-0.852,-0.212,0.64,-0.739,-0.212,0.64,-0.739,-0.396,0.343,-0.852,-0.396,0.343,-0.852,-0.343,0.852,-0.396,-0.343,0.852,-0.396,-0.64,0.739,-0.212,-0.64,0.739,-0.212,0.343,0.852,-0.396,0.343,0.852,-0.396,0.64,0.739,-0.212,0.64,0.739,-0.212,-0.343,-0.852,-0.396,-0.343,-0.852,-0.396,-0.64,-0.739,-0.212,-0.64,-0.739,-0.212,-0.212,-0.64,-0.739,-0.212,-0.64,-0.739,-0.396,-0.343,-0.852,-0.396,-0.343,-0.852,0.212,-0.64,-0.739,0.212,-0.64,-0.739,0.396,-0.343,-0.852,0.396,-0.343,-0.852,0.343,-0.852,-0.396,0.343,-0.852,-0.396,0.64,-0.739,-0.212,0.64,-0.739,-0.212,0.983,0.183,0,0.983,0.183,0,0.983,-0.183,0,0.983,-0.183,0,0.852,0.396,-0.343,0.852,0.396,-0.343,0.739,0.212,-0.64,0.739,0.212,-0.64,0.852,0.396,0.343,0.852,0.396,0.343,0.739,0.212,0.64,0.739,0.212,0.64,-0.983,0.183,0,-0.983,0.183,0,-0.983,-0.183,0,-0.983,-0.183,0,-0.852,0.396,0.343,-0.852,0.396,0.343,-0.739,0.212,0.64,-0.739,0.212,0.64,-0.852,0.396,-0.343,-0.852,0.396,-0.343,-0.739,0.212,-0.64,-0.739,0.212,-0.64,0.852,-0.396,-0.343,0.852,-0.396,-0.343,0.739,-0.212,-0.64,0.739,-0.212,-0.64,0.852,-0.396,0.343,0.852,-0.396,0.343,0.739,-0.212,0.64,0.739,-0.212,0.64,-0.852,-0.396,0.343,-0.852,-0.396,0.343,-0.739,-0.212,0.64,-0.739,-0.212,0.64,-0.852,-0.396,-0.343,-0.852,-0.396,-0.343,-0.739,-0.212,-0.64,-0.739,-0.212,-0.64,0.183,0,0.983,0.183,0,0.983,-0.183,0,0.983,-0.183,0,0.983,0.183,0,-0.983,0.183,0,-0.983,-0.183,0,-0.983,-0.183,0,-0.983,-0.577,-0.577,-0.577,-0.577,-0.577,0.577,-0.577,0.577,-0.577,-0.577,0.577,0.577,0.577,-0.577,-0.577,0.577,-0.577,0.577,0.577,0.577,-0.577,0.577,0.577,0.577,0,-0.357,-0.934,0,-0.357,0.934,0,0.357,-0.934,0,0.357,0.934,-0.357,-0.934,0,-0.357,0.934,0,0.357,-0.934,0,0.357,0.934,0,-0.934,0,-0.357,0.934,0,-0.357,-0.934,0,0.357,0.934,0,0.357],"i":[0,1,2,0,2,3,0,3,4,5,6,7,5,7,8,5,8,9,10,11,12,10,12,13,10,13,14,15,16,17,15,17,18,15,18,19,20,21,22,20,22,23,20,23,24,25,26,27,25,27,28,25,28,29,30,31,32,30,32,33,30,33,34,35,36,37,35,37,38,35,38,39,40,41,42,40,42,43,40,43,44,45,46,47,45,47,48,45,48,49,50,51,52,50,52,53,50,53,54,55,56,57,55,57,58,55,58,59,0,60,1,0,61,60,61,62,60,61,63,62,63,47,62,63,48,47,1,64,2,1,65,64,65,66,64,65,67,66,67,43,66,67,44,43,2,68,3,2,69,68,69,70,68,69,71,70,71,23,70,71,24,23,3,72,4,3,73,72,73,74,72,73,75,74,75,13,74,75,14,13,4,76,0,4,77,76,77,78,76,77,79,78,79,27,78,79,28,27,5,80,6,5,81,80,81,82,80,81,83,82,83,15,82,83,16,15,6,84,7,6,85,84,85,86,84,85,87,86,87,30,86,87,31,30,7,88,8,7,89,88,89,90,88,89,91,90,91,40,90,91,41,40,8,92,9,8,93,92,93,94,92,93,95,94,95,45,94,95,46,45,9,96,5,9,97,96,97,98,96,97,99,98,99,36,98,99,37,36,10,100,11,10,101,100,101,102,100,101,103,102,103,52,102,103,53,52,11,104,12,11,105,104,105,106,104,105,107,106,107,58,106,107,59,58,12,108,13,12,109,108,109,110,108,109,111,110,111,28,110,111,29,28,14,112,10,14,113,112,113,114,112,113,115,114,115,22,114,115,23,22,16,116,17,16,117,116,117,118,116,117,119,118,119,35,118,119,36,35,17,120,18,17,121,120,121,122,120,121,123,122,123,55,122,123,56,55,18,124,19,18,125,124,125,126,124,125,127,126,127,50,126,127,51,50,19,128,15,19,129,128,129,130,128,129,131,130,131,31,130,131,32,31,20,132,21,20,133,132,133,134,132,133,135,134,135,33,134,135,34,33,21,136,22,21,137,136,137,138,136,137,139,138,139,53,138,139,54,53,24,140,20,24,141,140,141,142,140,141,143,142,143,42,142,143,43,42,25,144,26,25,145,144,145,146,144,145,147,146,147,38,146,147,39,38,26,148,27,26,149,148,149,150,148,149,151,150,151,48,150,151,49,48,29,152,25,29,153,152,153,154,152,153,155,154,155,57,154,155,58,57,32,156,33,32,157,156,157,158,156,157,159,158,159,54,158,159,50,54,34,160,30,34,161,160,161,162,160,161,163,162,163,41,162,163,42,41,37,164,38,37,165,164,165,166,164,165,167,166,167,49,166,167,45,49,39,168,35,39,169,168,169,170,168,169,171,170,171,56,170,171,57,56,44,172,40,44,173,172,173,174,172,173,175,174,175,46,174,175,47,46,51,176,52,51,177,176,177,178,176,177,179,178,179,59,178,179,55,59,56,123,170,123,180,170,170,180,168,180,118,168,168,118,35,123,121,180,121,116,180,180,116,118,121,17,116,45,167,94,167,181,94,94,181,92,181,97,92,92,97,9,167,165,181,165,99,181,181,99,97,165,37,99,12,104,109,104,182,109,109,182,111,182,153,111,111,153,29,104,106,182,106,155,182,182,155,153,106,58,155,27,148,78,148,183,78,78,183,76,183,61,76,76,61,0,148,150,183,150,63,183,183,63,61,150,48,63,50,159,126,159,184,126,126,184,124,184,129,124,124,129,19,159,157,184,157,131,184,184,131,129,157,32,131,41,91,162,91,185,162,162,185,160,185,86,160,160,86,30,91,89,185,89,84,185,185,84,86,89,7,84,22,136,114,136,186,114,114,186,112,186,101,112,112,101,10,136,138,186,138,103,186,186,103,101,138,53,103,2,64,69,64,187,69,69,187,71,187,141,71,71,141,24,64,66,187,66,143,187,187,143,141,66,43,143,51,127,177,127,188,177,177,188,179,188,122,179,179,122,55,127,125,188,125,120,188,188,120,122,125,18,120,46,95,174,95,189,174,174,189,172,189,90,172,172,90,40,95,93,189,93,88,189,189,88,90,93,8,88,11,100,105,100,190,105,105,190,107,190,178,107,107,178,59,100,102,190,102,176,190,190,176,178,102,52,176,1,60,65,60,191,65,65,191,67,191,173,67,67,173,44,60,62,191,62,175,191,191,175,173,62,47,175,5,96,81,96,192,81,81,192,83,192,117,83,83,117,16,96,98,192,98,119,192,192,119,117,98,36,119,13,108,74,108,193,74,74,193,72,193,77,72,72,77,4,108,110,193,110,79,193,193,79,77,110,28,79,31,87,130,87,194,130,130,194,128,194,82,128,128,82,15,87,85,194,85,80,194,194,80,82,85,6,80,23,115,70,115,195,70,70,195,68,195,73,68,68,73,3,115,113,195,113,75,195,195,75,73,113,14,75,57,171,154,171,196,154,154,196,152,196,145,152,152,145,25,171,169,196,169,147,196,196,147,145,169,39,147,21,132,137,132,197,137,137,197,139,197,158,139,139,158,54,132,134,197,134,156,197,197,156,158,134,33,156,26,144,149,144,198,149,149,198,151,198,166,151,151,166,49,144,146,198,146,164,198,198,164,166,146,38,164,42,163,142,163,199,142,142,199,140,199,133,140,140,133,20,163,161,199,161,135,199,199,135,133,161,34,135]};
+    const cloudGeo = new THREE.BufferGeometry();
+    cloudGeo.setAttribute('position', new THREE.Float32BufferAttribute(_bc.v, 3));
+    cloudGeo.setAttribute('normal', new THREE.Float32BufferAttribute(_bc.n, 3));
+    cloudGeo.setIndex(_bc.i);
     s1CloudMat = new THREE.MeshStandardMaterial({
         color: 0xdbe8f6,
-        roughness: 0.90,
-        metalness: 0.02,
-        flatShading: true,
+        roughness: 0.94,
+        metalness: 0.0,
+        flatShading: false,
         transparent: false
     });
+    attachCloudHorizonFade(s1CloudMat, 0.42, 0.88);
 
     _s1CloudDummy = new THREE.Object3D();
     s1CloudItems = [];
@@ -554,8 +1064,8 @@ function buildWorldLowPolyClouds() {
     }
 
     // 1. Динамическая 3D-пелена облаков (морфится от сплошного полотна до кольца S2 и широкого кольца S1)
-    const segTheta = 64;
-    const segPhi = 6;
+    const segTheta = 72;
+    const segPhi = 14;
     const floorGeo = new THREE.RingGeometry(1, 2, segTheta, segPhi);
     floorGeo.rotateX(-Math.PI / 2);
 
@@ -579,28 +1089,31 @@ function buildWorldLowPolyClouds() {
         floorMeta.cosA[i] = ca;
         floorMeta.sinA[i] = sa;
         floorMeta.ringT[i] = t;
-        floorMeta.waveA[i] = Math.sin(ca * 5.2 + sa * 4.7 + t * 9.0) * 2.1;
-        floorMeta.waveB[i] = Math.cos(ca * 3.8 - sa * 6.1 + t * 7.0) * 1.7;
+        floorMeta.waveA[i] = Math.sin(ca * 5.2 + sa * 4.7 + t * 11.0) * 3.4;
+        floorMeta.waveB[i] = Math.cos(ca * 3.8 - sa * 6.1 + t * 8.5) * 2.6;
     }
     worldClouds.floorGeo = floorGeo;
     worldClouds.floorMeta = floorMeta;
 
     s1CloudFloorMat = new THREE.MeshStandardMaterial({
         color: 0xc5d8ec,
-        roughness: 0.94,
-        metalness: 0.01,
-        flatShading: true
+        roughness: 0.96,
+        metalness: 0.0,
+        flatShading: false
     });
+    attachCloudHorizonFade(s1CloudFloorMat, 0.40, 0.86);
     worldClouds.floorMesh = new THREE.Mesh(floorGeo, s1CloudFloorMat);
     worldClouds.group.add(worldClouds.floorMesh);
 
-    // 2. Пять концентрических 3D-колец гранёных облаков, параметризованных относительно текущего радиуса (curRx, curRz)
+    // 2. Семь концентрических 3D-колец гранёных облаков (5 основных + 2 дальних пояса бугорков у горизонта)
     const ringDefs = [
-        { count: 62, addRx: 0,   addRz: 0,   yMin: 2.2,  yMax: 8.2,  scaleMin: 23, scaleMax: 35, puffs: 2, s2Scale: 0.72 },
-        { count: 58, addRx: 54,  addRz: 58,  yMin: 5.0,  yMax: 13.0, scaleMin: 31, scaleMax: 47, puffs: 2, s2Scale: 0.84 },
-        { count: 50, addRx: 138, addRz: 146, yMin: 7.5,  yMax: 17.5, scaleMin: 46, scaleMax: 70, puffs: 2, s2Scale: 0.94 },
-        { count: 44, addRx: 270, addRz: 286, yMin: 10.0, yMax: 21.5, scaleMin: 68, scaleMax: 102, puffs: 1, s2Scale: 1.0 },
-        { count: 38, addRx: 450, addRz: 475, yMin: 12.5, yMax: 26.5, scaleMin: 96, scaleMax: 142, puffs: 1, s2Scale: 1.0 }
+        { count: 62, addRx: 0,   addRz: 0,   yMin: 2.8,  yMax: 6.4,  scaleMin: 24,  scaleMax: 35,  puffs: 1, s2Scale: 0.74, syMul: 1.0 },
+        { count: 58, addRx: 54,  addRz: 58,  yMin: 5.5,  yMax: 10.5, scaleMin: 32,  scaleMax: 47,  puffs: 1, s2Scale: 0.85, syMul: 1.0 },
+        { count: 50, addRx: 138, addRz: 146, yMin: 8.0,  yMax: 15.0, scaleMin: 46,  scaleMax: 70,  puffs: 1, s2Scale: 0.94, syMul: 1.0 },
+        { count: 44, addRx: 270, addRz: 286, yMin: 10.0, yMax: 21.5, scaleMin: 68,  scaleMax: 102, puffs: 1, s2Scale: 1.0,  syMul: 1.0 },
+        { count: 38, addRx: 450, addRz: 475, yMin: 12.5, yMax: 26.5, scaleMin: 96,  scaleMax: 142, puffs: 1, s2Scale: 1.0,  syMul: 0.92 },
+        { count: 34, addRx: 660, addRz: 700, yMin: 10.5, yMax: 22.0, scaleMin: 124, scaleMax: 178, puffs: 1, s2Scale: 1.0,  syMul: 0.72 },
+        { count: 28, addRx: 920, addRz: 980, yMin: 8.0,  yMax: 17.5, scaleMin: 152, scaleMax: 218, puffs: 1, s2Scale: 1.0,  syMul: 0.56 }
     ];
 
     ringDefs.forEach(ring => {
@@ -629,7 +1142,7 @@ function buildWorldLowPolyClouds() {
                     offZ: Math.sin(pAng) * pDist,
                     baseY: baseY + (p === 0 ? 0 : (rand() - 0.45) * 3.0),
                     sx: pScale * (1.08 + rand() * 0.42),
-                    sy: pScale * (0.24 + rand() * 0.12),
+                    sy: pScale * (0.24 + rand() * 0.12) * (ring.syMul || 1.0),
                     sz: pScale * (0.98 + rand() * 0.40),
                     s2Scale: ring.s2Scale,
                     rotY: rand() * Math.PI * 2,
@@ -659,6 +1172,30 @@ function buildWorldLowPolyClouds() {
             rotY: rand() * Math.PI * 2,
             phase: rand() * Math.PI * 2,
             driftSpeed: 0.20 + rand() * 0.22
+        });
+    }
+
+    // 4. Живые краевые облачка-«дрейферы» (20 шт.): мягко выплывают из кромки кольца над морем,
+    //    не залезая на остров/проекты, проплывают вдоль края и плавно уходят обратно в облачную стену
+    for (let i = 0; i < 20; i++) {
+        const sc = 8.5 + rand() * 7.5;
+        s1CloudItems.push({
+            isDrifter: true,
+            baseAngle: (i / 20) * Math.PI * 2 + (rand() - 0.5) * 0.3,
+            angDir: rand() > 0.5 ? 1 : -1,
+            angSpeed: 0.014 + rand() * 0.018,
+            inwardDepth: 0.07 + rand() * 0.07, // выходят внутрь максимум на 7-14% от кромки (строго над морем)
+            lifePeriod: 16 + rand() * 14,
+            lifeOffset: rand(),
+            seedHash: 1.73 + i * 2.39996, // золотой угол для нового случайного места в каждом цикле
+            baseY: 2.0 + rand() * 4.8,
+            sx: sc * (1.12 + rand() * 0.42),
+            sy: sc * (0.24 + rand() * 0.11),
+            sz: sc * (0.95 + rand() * 0.38),
+            rotY: rand() * Math.PI * 2,
+            rotSpeed: (rand() - 0.5) * 0.06,
+            phase: rand() * Math.PI * 2,
+            driftSpeed: 0.22 + rand() * 0.20
         });
     }
 
@@ -695,7 +1232,8 @@ function updateWorldCloudFloorGeometry() {
         const tPow = Math.pow(t, 1.55);
         const rX = rx0 + (1680 - rx0) * tPow;
         const rZ = rz0 + (1820 - rz0) * tPow;
-        const wave = meta.waveA[i] + meta.waveB[i];
+        const waveEdgeDamp = 1.0 - Math.max(0, Math.min(1, (t - 0.68) / 0.32));
+        const wave = (meta.waveA[i] + meta.waveB[i]) * waveEdgeDamp;
 
         let vy;
         if (t < 0.02) {
@@ -804,6 +1342,11 @@ function updateWorldClouds(dt, elapsed) {
     const curRz = worldClouds.curRz;
     const closed = worldClouds.curClosed;
 
+    _s1HorizonUniforms.uCloudCenter.value.set(cx, cz);
+    if (scene && scene.background && scene.background.isColor) {
+        _s1HorizonUniforms.uHorizonColor.value.copy(scene.background);
+    }
+
     // Плавный масштаб облаков: в «Сахалин-2» чуть аккуратнее, в «Сахалин-1» — крупнее
     const openWideMix = Math.max(0, Math.min(1, (curRx - 228) / (334 - 228)));
     const capVisibility = closed * closed * (3 - 2 * closed);
@@ -828,6 +1371,39 @@ function updateWorldClouds(dt, elapsed) {
                 _s1CloudDummy.position.set(px, py, pz);
                 _s1CloudDummy.rotation.set(0, c.rotY, 0);
                 _s1CloudDummy.scale.set(c.sx * sc, c.sy * sc, c.sz * sc);
+            }
+        } else if (c.isDrifter) {
+            const openVis = 1.0 - closed;
+            if (openVis <= 0.02 || curRx < 30) {
+                _s1CloudDummy.position.set(cx, -500, cz);
+                _s1CloudDummy.scale.set(0.001, 0.001, 0.001);
+            } else {
+                const rawCycle = (elapsed / c.lifePeriod) + c.lifeOffset;
+                const cycleIdx = Math.floor(rawCycle);
+                const lt = rawCycle - cycleIdx;
+                const fadeIn = Math.min(1, lt / 0.22);
+                const fadeOut = Math.min(1, (1 - lt) / 0.22);
+                const env = Math.min(fadeIn, fadeOut);
+                const smoothEnv = env * env * (3 - 2 * env) * openVis;
+
+                if (smoothEnv <= 0.008) {
+                    _s1CloudDummy.position.set(cx, -500, cz);
+                    _s1CloudDummy.scale.set(0.001, 0.001, 0.001);
+                } else {
+                    // Остаётся на своей точке у кромки и плавно покачивается влево-вправо (без хода по кругу и без вращения)
+                    const ang = c.baseAngle + cycleIdx * c.seedHash;
+                    const arch = Math.sin(lt * Math.PI);
+                    const rMul = 1.03 - arch * (0.03 + c.inwardDepth);
+                    const swayX = Math.sin(elapsed * c.driftSpeed + c.phase) * 7.5;
+                    const px = cx + Math.cos(ang) * (curRx * rMul) + swayX;
+                    const pz = cz + Math.sin(ang) * (curRz * rMul);
+                    const py = c.baseY + bobY * 0.7 + arch * 1.2;
+                    const sizeFactor = (0.76 + 0.34 * openWideMix) * smoothEnv;
+
+                    _s1CloudDummy.position.set(px, py, pz);
+                    _s1CloudDummy.rotation.set(0, c.rotY, 0);
+                    _s1CloudDummy.scale.set(c.sx * sizeFactor, c.sy * sizeFactor, c.sz * sizeFactor);
+                }
             }
         } else {
             const rX = (curRx + c.addRx) * c.jitterR;
@@ -882,13 +1458,13 @@ function clampSakhalin1CameraTarget() {
 }
 
 const _s1NbDaySummer = new THREE.Color(0x2b3e38);
-const _s1NbDayWinter = new THREE.Color(0xc5d6e6);   // Реальный зимний снег в Маньчжурии (Китай), КНДР и на Хоккайдо (Япония)
+const _s1NbDayWinter = new THREE.Color(0x475563);   // Спокойный тёмно-серый тон Китая, Кореи и Японии днём (чёткий контраст с Сибирью и снежной РФ)
 const _s1NbNightSummer = new THREE.Color(0x162923);
-const _s1NbNightWinter = new THREE.Color(0x4e667d); // Лунно-снежный оттенок ночью
-const _s1KrDaySummer = new THREE.Color(0x354a43);
-const _s1KrDayWinter = new THREE.Color(0xd2e2f0);   // Заснеженные Курильские острова днём
-const _s1KrNightSummer = new THREE.Color(0x1c332c);
-const _s1KrNightWinter = new THREE.Color(0x5b758e); // Заснеженные Курилы ночью
+const _s1NbNightWinter = new THREE.Color(0x283440); // Приглушённый тёмно-серый зимний оттенок ночью
+const _s1KrDaySummer = new THREE.Color(0x22552f);   // Насыщенный таёжный зелёный в тон материка РФ и Сахалина
+const _s1KrDayWinter = new THREE.Color(0xb4cde2);   // Сдержанный морозный снег в тон материка РФ днём
+const _s1KrNightSummer = new THREE.Color(0x3b7a48); // Естественное ночное освещение, как у материка РФ
+const _s1KrNightWinter = new THREE.Color(0x5c738a); // Арктический лунный тон в цвет Сахалина и ДВ (Япония не тронута)
 const _s1NbTmpDay = new THREE.Color();
 const _s1NbTmpNight = new THREE.Color();
 
@@ -899,15 +1475,18 @@ function updateNeighborLandsColor() {
         _s1NbTmpDay.copy(_s1NbDaySummer).lerp(_s1NbDayWinter, wMix);
         _s1NbTmpNight.copy(_s1NbNightSummer).lerp(_s1NbNightWinter, wMix);
         s1NeighborsMat.color.copy(_s1NbTmpDay).lerp(_s1NbTmpNight, nightMix);
-        s1NeighborsMat.emissive.setHex(isWinterMode ? 0x1d344a : 0x112922);
-        s1NeighborsMat.emissiveIntensity = nightMix * (isWinterMode ? 0.30 : 0.38);
+        s1NeighborsMat.emissive.setHex(isWinterMode ? 0x121d28 : 0x112922);
+        s1NeighborsMat.emissiveIntensity = nightMix * (isWinterMode ? 0.18 : 0.38);
     }
     if (s1KurilsMat) {
+        const wn = wMix * nightMix;
         _s1NbTmpDay.copy(_s1KrDaySummer).lerp(_s1KrDayWinter, wMix);
         _s1NbTmpNight.copy(_s1KrNightSummer).lerp(_s1KrNightWinter, wMix);
         s1KurilsMat.color.copy(_s1NbTmpDay).lerp(_s1NbTmpNight, nightMix);
-        s1KurilsMat.emissive.setHex(isWinterMode ? 0x243e57 : 0x16332a);
-        s1KurilsMat.emissiveIntensity = nightMix * (isWinterMode ? 0.34 : 0.44);
+        s1KurilsMat.roughness = 0.85 - wn * 0.09;
+        s1KurilsMat.metalness = 0.03 + wn * 0.015;
+        s1KurilsMat.emissive.setHex(0x000000);
+        s1KurilsMat.emissiveIntensity = 0.0;
     }
     if (s1ChinaBorderMat) {
         if (isWinterMode) {
@@ -936,29 +1515,36 @@ function buildNeighborLandsAndKurils() {
     });
 
     s1KurilsMat = new THREE.MeshStandardMaterial({
-        color: 0x3a4656,
-        roughness: 0.86,
-        metalness: 0.04,
+        color: 0x3b7a48,
+        roughness: 0.85,
+        metalness: 0.03,
         flatShading: true
     });
 
-    // Вспомогательная функция создания лоу-поли полигона по координатам [lon, lat]
+    // Вспомогательная функция создания плавного сглаженного полигона по координатам [lon, lat]
+    const neighborShelfPolys = [];
     function addLowPolyLand(lonLatList, mat, depth = 0.30, yPos = 0.01, bevelSize = 0.28) {
+        const smoothed = smoothPolygonLonLat(lonLatList, 2);
+        const polyXZ = [];
         const shape = new THREE.Shape();
-        lonLatList.forEach(([lon, lat], idx) => {
+        smoothed.forEach(([lon, lat], idx) => {
             const [x, z] = lonLatToXZ(lon, lat);
+            polyXZ.push([x, z]);
             if (idx === 0) shape.moveTo(x, -z);
             else shape.lineTo(x, -z);
         });
         shape.closePath();
+        neighborShelfPolys.push(polyXZ);
+        window.s1ExtraLandPolys = window.s1ExtraLandPolys || [];
+        window.s1ExtraLandPolys.push({ poly: polyXZ, baseY: yPos + depth + 0.05 });
 
         const geo = new THREE.ExtrudeGeometry(shape, {
             depth: depth,
             bevelEnabled: true,
             bevelThickness: 0.05,
             bevelSize: bevelSize,
-            bevelSegments: 1,
-            curveSegments: 1
+            bevelSegments: 2,
+            curveSegments: 2
         });
         geo.rotateX(-Math.PI / 2);
 
@@ -999,13 +1585,13 @@ function buildNeighborLandsAndKurils() {
         // Усиленный бесшовный нахлёст под склон Приморского края (Уссури -> Ханка -> Уссурийск -> Хасан)
         [134.86, 47.62], [134.50, 46.78], [134.22, 46.02], [133.86, 45.38],
         [133.32, 45.06], [132.72, 44.78], [132.14, 44.28], [131.64, 43.72],
-        [131.18, 43.26], [130.95, 42.94], [130.86, 42.62], [130.72, 42.32],
+        [131.22, 43.30], [131.02, 42.96], [130.96, 42.66], [130.88, 42.46],
         // Побережье Японского моря (КНДР -> Республика Корея -> глубоко под южные облака)
-        [129.85, 41.35], [129.18, 40.38], [127.62, 39.28], [128.45, 38.45],
+        [130.52, 42.16], [129.85, 41.35], [129.18, 40.38], [127.62, 39.28], [128.45, 38.45],
         [129.40, 37.10], [129.55, 35.40], [129.00, 34.20], [127.00, 31.80],
         [119.00, 31.50], [108.00, 31.50], [101.00, 33.00]
     ];
-    addLowPolyLand(CHINA_KOREA_LONLAT, s1NeighborsMat, 0.22, 0.01, 0.16);
+    addLowPolyLand(CHINA_KOREA_LONLAT, s1NeighborsMat, 0.20, 0.01, 0.10);
 
     // Лёгкие лоу-поли хребты Китая и Кореи (Большой/Малый Хинган, Чанбайшань)
     [
@@ -1016,43 +1602,58 @@ function buildNeighborLandsAndKurils() {
         { lon: 127.4, lat: 40.2, rx: 10, ry: 1.25, rz: 8, rot: 0.3 }
     ].forEach(r => addLowPolyRidge(r.lon, r.lat, r.rx, r.ry, r.rz, r.rot, s1NeighborsMat, 0.24));
 
-    // Чёткая объёмная 3D-граница между Китаем/КНДР и Дальним Востоком РФ (аккуратно идёт по руслам Амура/Уссури и кончается строго у берега моря)
-    const russiaChinaBorder = [
-        [116.40, 49.85], [118.20, 49.55], [119.80, 50.10], [120.75, 51.65],
-        [121.55, 53.30], [123.30, 53.55],
-        [124.34, 53.40], [125.24, 52.92], [126.34, 52.12], [126.98, 51.12],
-        [127.62, 50.32], [128.86, 49.54], [130.05, 48.94], [130.95, 48.22],
-        [131.92, 47.88], [133.14, 47.82], [134.08, 48.14], [134.68, 48.26],
-        [134.38, 47.56], [133.96, 46.74], [133.72, 46.00], [133.36, 45.38],
-        [132.68, 45.14], [132.08, 44.94], [131.62, 44.38], [131.29, 43.75],
-        [131.02, 43.32], [130.82, 42.95], [130.82, 42.62]
+    // Границу рисуем ТОЛЬКО на сухопутном участке южнее оз. Ханка до подхода к морю у Хасана
+    // (вдоль Амура и Уссури границей естественно служит сама река; у Хасана останавливаемся плавно до узкого мыса)
+    const primoryeLandBorder = [
+        [132.02, 44.72], [131.66, 44.36], [131.32, 43.76],
+        [131.04, 43.30], [130.92, 42.96], [130.88, 42.72]
     ];
-    const borderRawVecs = russiaChinaBorder.map(([lon, lat]) => {
+    const borderRawVecs = primoryeLandBorder.map(([lon, lat]) => {
         const [x, z] = lonLatToXZ(lon, lat);
-        const h = Math.max(0.40, getAnyLandElevation(x, z) + 0.22);
-        return new THREE.Vector3(x, h, z);
+        return new THREE.Vector3(x, 0, z);
     });
     const borderBaseCurve = new THREE.CatmullRomCurve3(borderRawVecs, false, 'centripetal');
-    const borderSampled = borderBaseCurve.getPoints(260).map(pt => {
-        const h = Math.max(0.40, getAnyLandElevation(pt.x, pt.z) + 0.22);
-        return new THREE.Vector3(pt.x, h, pt.z);
+    const borderSampledRaw = borderBaseCurve.getPoints(48);
+    const borderSnapped = borderSampledRaw.map((pt, idx) => {
+        let bx = pt.x, bz = pt.z;
+        if (typeof snapPointToChinaSeam === 'function') {
+            const prev = borderSampledRaw[Math.max(0, idx - 1)];
+            const next = borderSampledRaw[Math.min(borderSampledRaw.length - 1, idx + 1)];
+            const tx = next.x - prev.x;
+            const tz = next.z - prev.z;
+            const tLen = Math.hypot(tx, tz) || 1;
+            const hit = snapPointToChinaSeam(bx, bz, -tz / tLen, tx / tLen, 0.28);
+            bx = hit.x;
+            bz = hit.z;
+        }
+        return { x: bx, z: bz };
+    });
+    for (let pass = 0; pass < 3; pass++) {
+        const prevSnap = borderSnapped.map(p => ({ x: p.x, z: p.z }));
+        for (let i = 1; i < borderSnapped.length - 1; i++) {
+            borderSnapped[i].x = prevSnap[i - 1].x * 0.25 + prevSnap[i].x * 0.50 + prevSnap[i + 1].x * 0.25;
+            borderSnapped[i].z = prevSnap[i - 1].z * 0.25 + prevSnap[i].z * 0.50 + prevSnap[i + 1].z * 0.25;
+        }
+    }
+    const borderSampled = borderSnapped.map(p => {
+        const h = Math.max(0.28, getFarEastMeshElevation(p.x, p.z)) + 0.032;
+        return new THREE.Vector3(p.x, h, p.z);
     });
     const borderSmoothCurve = new THREE.CatmullRomCurve3(borderSampled, false, 'centripetal');
     s1ChinaBorderMat = new THREE.MeshStandardMaterial({
-        color: 0xe2e8f0,
+        color: 0xcbd5e1,
         emissive: 0x64748b,
-        emissiveIntensity: 0.28,
-        roughness: 0.45,
-        metalness: 0.15,
-        flatShading: true,
+        emissiveIntensity: 0.12,
+        roughness: 0.72,
+        metalness: 0.04,
         transparent: true,
-        opacity: 0.92,
+        opacity: 0.48,
         polygonOffset: true,
         polygonOffsetFactor: -3,
         polygonOffsetUnits: -3
     });
     const borderRibbon = new THREE.Mesh(
-        new THREE.TubeGeometry(borderSmoothCurve, 260, 0.20, 5, false),
+        new THREE.TubeGeometry(borderSmoothCurve, 48, 0.065, 6, false),
         s1ChinaBorderMat
     );
     s1NeighborsGroup.add(borderRibbon);
@@ -1138,8 +1739,10 @@ function buildNeighborLandsAndKurils() {
         { lon: 154.72, lat: 49.45, r: 2.4, h: 1.05 }  // Онекотан
     ];
     const smallIslandGeo = new THREE.CylinderGeometry(0.75, 1.0, 0.26, 6);
+    const smallKurileCircles = [];
     SMALL_KURILS.forEach((isl, idx) => {
         const [ix, iz] = lonLatToXZ(isl.lon, isl.lat);
+        smallKurileCircles.push({ x: ix, z: iz, r: isl.r * 1.15 });
         const base = new THREE.Mesh(smallIslandGeo, s1KurilsMat);
         base.scale.set(isl.r, 1, isl.r * 0.82);
         base.rotation.y = idx * 0.7;
@@ -1150,6 +1753,10 @@ function buildNeighborLandsAndKurils() {
         addLowPolyRidge(isl.lon, isl.lat, isl.r * 0.72, isl.h, isl.r * 0.68, idx * 0.5, s1KurilsMat, 0.24);
     });
 
+    if (typeof window.registerCoastalShelfShapes === 'function') {
+        window.registerCoastalShelfShapes('fareast', neighborShelfPolys, smallKurileCircles);
+    }
+
     updateNeighborLandsColor();
 }
 
@@ -1159,9 +1766,9 @@ function buildSakhalin1NauticalGrid() {
     sakhalin1Group.add(s1NauticalGridGroup);
 
     const lineMat = new THREE.LineBasicMaterial({
-        color: 0x38bdf8,
+        color: 0x7dd3fc,
         transparent: true,
-        opacity: 0.28
+        opacity: 0.22
     });
 
     const lats = [38, 42, 46, 50, 54, 58, 62];
@@ -1230,3 +1837,25 @@ function buildSakhalin1NauticalGrid() {
     });
 }
 
+// Предвычисленные фазы дрейфа облачных слоёв
+const _CLOUD_PHASE_TABLE = [
+    3711,3086,12219,4784,7249,12025,2313,4012,7181,8047,97,7409,3113,7033,551,6519,5062,4020,
+    2640,4934,2593,6527,7161,9339,11915,3918,6329,3879,4546,6618,4149,1019,9557,11298,5160,12898,
+    13030,1499,3750,2279,2558,171,3006,4229,13586,2758,7946,7795,1004,4121,644,5829,8051,4228,
+    6493,2804,4448,3551,632,3455,12919,2438,6333,894,14909,1009,1249,1907,1613,3219,3667,14427,
+    1609,1927,3492,3375,1033,15138,13263,13330,12650,2346,13346,12936,2209,4301,12584,1139,12578,1203,
+    3133,4017,1576,7829,12291,3391,12860,12457,13738,13137,2740,12602,14190,16329,12990,13423,1536,491,
+    13135,15919,6137,12932,759,14250,6997,12459,12657,15685,4518,12544,2091,12451,15372,16291,4624,3069,
+    4783,1716,1281,16031,15865,5053,16221,529,227,985,7819,205,1551,5687,15156,5776,8124,374,
+    646,5605,2422,5496,6657,6882,13992,1756,1980,14138,6158,7414,7397,12350,1451,7505,12727,7745,
+    14671,4209,6365,12966,12901,4083,7983,5853,5223,4586,795,5767,7433,5097,4172,2052,1108,2883,
+    8171,5486,14531,878,3664,4345,15807,4450,2618,461,4509,4832,16107,2126,5744,2625,2562,6000,
+    16210,15214,2692,5465,4940,529,1413,5199,3403,8082,2013,6874,16331,15881,7885,1033,2017,233,
+    5175,4240,6165,3642,5499,4044,7318,3372,13659,14095,13884,312,2228,1193,7583,1802,2073,12593,
+    6208,4311,3876,3821,991,4831,2740,2116,515,7686,15720,15149,7438,3144,1745,3235,3038,3247,
+    1873,15279,3879,2940,13996,15030,16263,5136,2014,5332,2552,1408,15854,846,14617,835,4681,667,
+    2082,729,1769,5897,10,11348,8296,11093,11190,8037,5999,8183,7334,5318,7485,8441,2892,7320,
+    8597,1973,902,10739,8391,203,711,10598,566,3987,1370,5752,9637,1090,4019,32282,6633,4670,
+    3814,1903,1704,7594,2329,4986,11824,7556,5163,8192,9958,9540,2525,4426,6997,5625,10210,3828,
+    6750,9883,10767,8104,9578,8535,9467,2065,2201,8513,11165,12110,12009,12176,11610,7067,4573,2655
+];

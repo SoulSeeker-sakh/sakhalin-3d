@@ -9,7 +9,7 @@ const FAR_EAST_COASTLINE_LONLAT = [
     // Северная граница Амурской области и Хабаровского края (Становой / Джугджур -> широкий плавный контур над Охотском)
     [124.40, 54.60], [125.20, 55.80], [127.00, 56.65], [129.80, 57.25],
     [132.80, 58.05], [136.00, 59.10], [139.20, 59.95], [142.20, 60.35],
-    [144.45, 60.15], [144.35, 59.58],
+    [143.95, 60.18], [144.32, 59.86], [144.28, 59.56],
     // Охотское побережье Хабаровского края: Охотск -> Аян -> Удская губа -> Тугур -> Николаевск -> мыс Лазарева
     [143.20, 59.36], [141.75, 59.06], [140.25, 58.25], [139.00, 57.30],
     [138.17, 56.45], [137.45, 55.65], [136.30, 55.05], [135.35, 54.72],
@@ -22,13 +22,13 @@ const FAR_EAST_COASTLINE_LONLAT = [
     [139.42, 47.62], [138.68, 46.85], [138.00, 46.02], [137.22, 45.30],
     [136.30, 44.58], [135.55, 43.95], [134.80, 43.32], [133.90, 42.90],
     [133.05, 42.68], [132.84, 42.84], [132.35, 42.92], [131.88, 43.12],
-    [131.52, 42.96], [131.15, 42.62], [130.72, 42.32],
+    [131.52, 42.96], [131.15, 42.62], [130.86, 42.45],
     // Западная граница Приморья (Хасан -> оз. Ханка -> река Уссури -> Хабаровск)
-    [130.65, 42.95], [131.15, 43.75], [131.48, 44.38], [131.95, 44.92],
+    [130.74, 42.64], [130.78, 42.98], [131.15, 43.75], [131.48, 44.38], [131.95, 44.92],
     [132.55, 45.10], [133.22, 45.35], [133.58, 45.98], [133.82, 46.72],
-    [134.25, 47.55], [134.62, 48.18],
+    [134.22, 47.55], [134.48, 48.08],
     // Граница ЕАО и Амурской области вдоль Амура на запад (Благовещенск -> верхний Амур)
-    [134.05, 48.05], [133.10, 47.72], [131.85, 47.78], [130.85, 48.12],
+    [133.98, 47.96], [133.10, 47.72], [131.85, 47.78], [130.85, 48.12],
     [129.95, 48.85], [128.75, 49.45], [127.50, 50.24], [126.85, 51.05],
     [126.20, 52.05], [125.10, 52.85], [124.20, 53.35]
 ];
@@ -89,6 +89,9 @@ function buildFarEastCoastline() {
             farEastZBuckets[bk].push(i);
         }
     }
+    if (typeof window.registerCoastalShelfShapes === 'function' && farEastOutline.length >= 3) {
+        window.registerCoastalShelfShapes('fareast', [farEastOutline], null);
+    }
 }
 
 function distToFarEastShore(x, z) {
@@ -146,38 +149,76 @@ function getFarEastElevation(x, z) {
     const lon = x / LON_SCALE + CENTER_LON;
     const lat = -z / LAT_SCALE + CENTER_LAT;
 
-    // Горные хребты Дальнего Востока: Сихотэ-Алинь, Буреинский, Джугджур, Становой
-    const sikhoteLon = 134.0 + (lat - 43.5) * 0.85;
-    const sikhoteRidge = Math.exp(-Math.pow((lon - sikhoteLon) / 1.35, 2)) *
-        Math.exp(-Math.pow((lat - 47.0) / 4.2, 2)) * 2.55;
+    // Горные цепи и сопки Дальнего Востока в едином мягком стиле с Сахалином
+    // (пропорциональные округлые гребни без острых углов, дающие мягкую 3D-светотень)
+    const sikhoteCurve = 133.75 + (lat - 43.4) * 0.78 + Math.sin((lat - 44.0) * 0.75) * 0.35;
+    const sikhoteMain = Math.exp(-Math.pow((lon - sikhoteCurve) / 0.56, 2)) *
+        Math.exp(-Math.pow((lat - 47.0) / 3.9, 2)) * 2.45;
+    const sikhoteEast = Math.exp(-Math.pow((lon - (sikhoteCurve + 0.88)) / 0.44, 2)) *
+        Math.exp(-Math.pow((lat - 46.2) / 2.8, 2)) * 1.45;
+    const sikhoteNorth = Math.exp(-Math.pow((lon - (138.2 + (lat - 49.5) * 0.72)) / 0.50, 2)) *
+        Math.exp(-Math.pow((lat - 50.4) / 1.75, 2)) * 1.75;
 
-    const bureyaRidge = Math.exp(-Math.pow((lon - 134.2) / 1.45, 2)) *
-        Math.exp(-Math.pow((lat - 51.8) / 2.2, 2)) * 2.35;
+    // Буреинский, Баджальский и Дуссе-Алинь (горная дуга к западу от Комсомольска-на-Амуре)
+    const bureyaLon = 133.9 + Math.sin((lat - 50.0) * 0.85) * 0.55;
+    const bureyaRidge = Math.exp(-Math.pow((lon - bureyaLon) / 0.62, 2)) *
+        Math.exp(-Math.pow((lat - 51.6) / 2.25, 2)) * 2.35;
+    const badzhalRidge = Math.exp(-Math.pow((lon - 135.3) / 0.52, 2)) *
+        Math.exp(-Math.pow((lat - 50.5) / 1.15, 2)) * 1.85;
+    const yamAlinRidge = Math.exp(-Math.pow((lon - 135.2) / 0.50, 2)) *
+        Math.exp(-Math.pow((lat - 53.3) / 1.15, 2)) * 1.65;
 
-    const dzhugdzhurLon = 135.2 + (lat - 55.0) * 1.10;
-    const dzhugdzhurRidge = Math.exp(-Math.pow((lon - dzhugdzhurLon) / 1.45, 2)) *
-        Math.exp(-Math.pow((lat - 57.2) / 2.6, 2)) * 2.65;
+    // Сопки Нижнего Амура / Мяо-Чан (севернее Комсомольска, мягко обходя русло Амура)
+    const myaoChan = Math.exp(-Math.pow((lon - 136.45) / 0.52, 2)) *
+        Math.exp(-Math.pow((lat - 51.15) / 0.95, 2)) * 1.35;
 
-    const stanovoyRidge = Math.exp(-Math.pow((lat - 55.8) / 1.5, 2)) *
-        Math.exp(-Math.pow((lon - 127.8) / 3.8, 2)) * 2.15;
+    // Хребет Джугджур вдоль Охотского побережья (от Шантар к Аяну и Охотску)
+    const dzhugdzhurLon = 135.45 + (lat - 54.8) * 1.04 + Math.sin((lat - 55.0) * 0.9) * 0.28;
+    const dzhugdzhurRidge = Math.exp(-Math.pow((lon - dzhugdzhurLon) / 0.56, 2)) *
+        Math.exp(-Math.pow((lat - 57.1) / 2.55, 2)) * 2.55;
+    const dzhugdzhurInland = Math.exp(-Math.pow((lon - (dzhugdzhurLon - 1.15)) / 0.58, 2)) *
+        Math.exp(-Math.pow((lat - 56.6) / 2.1, 2)) * 1.40;
 
-    // Равнины: Зейско-Буреинская, Среднеамурская и Приханкайская низменности
-    const zeyaPlain = Math.exp(-Math.pow((lon - 128.4) / 2.2, 2)) *
-        Math.exp(-Math.pow((lat - 50.8) / 1.6, 2)) * 0.50;
-    const middleAmurLowland = Math.exp(-Math.pow((lon - 134.2) / 2.0, 2)) *
-        Math.exp(-Math.pow((lat - 48.7) / 1.3, 2)) * 0.50;
-    const khankaLowland = Math.exp(-Math.pow((lon - 132.4) / 1.1, 2)) *
-        Math.exp(-Math.pow((lat - 44.8) / 1.0, 2)) * 0.56;
+    // Становой хребет и хребет Тукурингра (север Амурской области)
+    const stanovoyLat = 55.9 + Math.sin((lon - 125.0) * 0.55) * 0.35;
+    const stanovoyRidge = Math.exp(-Math.pow((lat - stanovoyLat) / 0.58, 2)) *
+        Math.exp(-Math.pow((lon - 129.2) / 4.2, 2)) * 2.25;
+    const tukuringraRidge = Math.exp(-Math.pow((lat - 54.15) / 0.46, 2)) *
+        Math.exp(-Math.pow((lon - 127.6) / 2.4, 2)) * 1.55;
 
-    const hills =
-        Math.sin(x * 0.08 + z * 0.06) * 0.36 +
-        Math.cos(x * 0.16 - z * 0.11) * 0.22;
+    // Равнины и речные долины: Зейско-Буреинская, Среднеамурская и Приханкайская низменности
+    const zeyaPlain = Math.exp(-Math.pow((lon - 128.4) / 2.1, 2)) *
+        Math.exp(-Math.pow((lat - 50.8) / 1.55, 2)) * 0.52;
+    const middleAmurLowland = Math.exp(-Math.pow((lon - 134.8) / 1.9, 2)) *
+        Math.exp(-Math.pow((lat - 48.9) / 1.35, 2)) * 0.56;
+    const khankaLowland = Math.exp(-Math.pow((lon - 132.4) / 1.15, 2)) *
+        Math.exp(-Math.pow((lat - 44.8) / 1.05, 2)) * 0.58;
+
+    const ridgeBase =
+        sikhoteMain + sikhoteEast + sikhoteNorth +
+        bureyaRidge + badzhalRidge + yamAlinRidge + myaoChan +
+        dzhugdzhurRidge + dzhugdzhurInland +
+        stanovoyRidge + tukuringraRidge;
+
+    // Мягкие округлые сопки и седловины на хребтах (как ridgeNoise на Сахалине)
+    const ridgeMask = Math.min(1.0, ridgeBase / 1.15);
+    const sopkiNoise =
+        Math.sin(x * 0.24 + z * 0.16) * 0.34 +
+        Math.cos(x * 0.42 - z * 0.28) * 0.24 +
+        Math.sin(x * 0.68 + z * 0.46) * 0.12;
+    const gentlePlains =
+        Math.sin(x * 0.10 + z * 0.08) * 0.18 +
+        Math.cos(x * 0.18 - z * 0.13) * 0.12;
+
+    // Приглушаем сопки внутри речных долин, чтобы Амур, Уссури и города лежали чисто
+    const lowlandDamp = Math.max(0.28, 1.0 - (zeyaPlain + middleAmurLowland + khankaLowland) * 1.15);
+    const mountains = Math.min(3.35, ridgeBase * lowlandDamp + ridgeMask * Math.max(0, sopkiNoise) * 0.92 * lowlandDamp);
 
     const relief = Math.max(
         0.28,
-        1.08 - zeyaPlain - middleAmurLowland - khankaLowland +
-        sikhoteRidge + bureyaRidge + dzhugdzhurRidge + stanovoyRidge +
-        Math.max(0, hills) * 0.85
+        1.04 - zeyaPlain - middleAmurLowland - khankaLowland +
+        mountains +
+        Math.max(0, gentlePlains) * 0.55
     );
 
     return smoothCoast * relief;
@@ -240,8 +281,8 @@ function buildFarEastMainland() {
     const centerX = (farEastAABB.minX + farEastAABB.maxX) * 0.5;
     const centerZ = (farEastAABB.minZ + farEastAABB.maxZ) * 0.5;
 
-    const segX = 104;
-    const segZ = 136;
+    const segX = 220;
+    const segZ = 280;
     const cols = segX + 1;
     const rows = segZ + 1;
 
@@ -284,12 +325,12 @@ function buildFarEastMainland() {
     s1WinterColors = new Float32Array(count * 3);
     const activeColors = new Float32Array(count * 3);
 
-    const colShelf = new THREE.Color(0x0b4f6c);
-    const colShore = new THREE.Color(0xb8ab7c);
-    const colPlain = new THREE.Color(0x366f44);
-    const colTaiga = new THREE.Color(0x215035);
-    const colRidge = new THREE.Color(0x526478);
-    const colPeak = new THREE.Color(0xcbd5e1);
+    const colShelf = new THREE.Color(0x082f49);
+    const colShore = new THREE.Color(0xc4b186);
+    const colPlain = new THREE.Color(0x397643);
+    const colTaiga = new THREE.Color(0x225633);
+    const colRidge = new THREE.Color(0x1b482b);
+    const colPeak = new THREE.Color(0x235836);
 
     const colWSh = new THREE.Color(0x0e4766);
     const colWSnow = new THREE.Color(0xdbe9f6);
@@ -302,13 +343,13 @@ function buildFarEastMainland() {
     for (let i = 0; i < count; i++) {
         const h = heights[i];
         posAttr.setY(i, h);
-        if (h < -0.15) {
-            tSum.copy(colShelf);
-            tWin.copy(colWSh);
-        } else if (h < 0.35) {
-            const t = Math.max(0, (h + 0.15) / 0.50);
+        if (h < 0.02) {
+            tSum.copy(colShore);
+            tWin.copy(colWSnow);
+        } else if (h < 0.38) {
+            const t = Math.max(0, (h - 0.02) / 0.36);
             tSum.lerpColors(colShore, colPlain, t);
-            tWin.lerpColors(colWSh, colWSnow, t);
+            tWin.copy(colWSnow);
         } else if (h < 1.55) {
             const t = (h - 0.35) / 1.20;
             tSum.lerpColors(colPlain, colTaiga, t);
@@ -340,14 +381,15 @@ function buildFarEastMainland() {
     geo.setAttribute('color', new THREE.BufferAttribute(activeColors, 3));
     geo.computeVertexNormals();
 
-    const mat = new THREE.MeshStandardMaterial({
+    const mat = applySmoothShorelineShader(new THREE.MeshStandardMaterial({
         vertexColors: true,
         roughness: 0.85,
         metalness: 0.03
-    });
+    }));
 
     s1MainlandMesh = new THREE.Mesh(geo, mat);
     s1MainlandMesh.receiveShadow = true;
+    s1MainlandMesh.castShadow = false;
     sakhalin1Group.add(s1MainlandMesh);
 
     // Сохраняем реальную сглаженную сетку высот материка для точной посадки объектов, мостов и рек
@@ -389,26 +431,26 @@ function buildFarEastMainland() {
     s1CityLightsGroup = new THREE.Group();
     s1CityLightsGroup.visible = nightMix > 0.03;
     s1CityLightsMat = new THREE.MeshBasicMaterial({
-        color: 0xfef08a,
+        color: 0xfde08d,
         transparent: true,
-        opacity: nightMix * 0.95
+        opacity: nightMix * 0.90
     });
-    const dotGeo = new THREE.BoxGeometry(0.38, 0.22, 0.38);
+    const dotGeo = new THREE.BoxGeometry(0.26, 0.15, 0.26);
+    const getFarEastLandY = (x, z) => {
+        if (!isPointInPolygon(x, z, farEastOutline)) return null;
+        if (distToFarEastShore(x, z) < 0.48) return null;
+        const h = Math.max(getFarEastElevation(x, z), getFarEastMeshElevation(x, z));
+        if (h < 0.14) return null;
+        return h + 0.16;
+    };
     FAR_EAST_CITIES_DATA.forEach((c, idx) => {
         if (c.isRegion || c.isTransit || c.isWaterOrIsland || c.isNeighbor) return;
         const [cx, cz] = lonLatToXZ(c.geoLonLat[0], c.geoLonLat[1]);
         const isMajor = c.name === 'Хабаровск' || c.name === 'Владивосток' || c.name === 'Комсомольск-на-Амуре' || c.name === 'Благовещенск' || c.name === 'Уссурийск' || c.name === 'Находка';
-        const cnt = isMajor ? 14 : 7;
-        const spr = isMajor ? 2.5 : 1.15;
-        for (let k = 0; k < cnt; k++) {
-            const ang = (k / cnt) * Math.PI * 2 + idx * 0.6;
-            const dst = k === 0 ? 0 : spr * (0.38 + ((k * 31) % 10) * 0.062);
-            const lx = cx + Math.cos(ang) * dst;
-            const lz = cz + Math.sin(ang) * dst;
-            const ly = Math.max(0.32, getFarEastElevation(lx, lz)) + 0.26;
-            const blk = new THREE.Mesh(dotGeo, s1CityLightsMat);
-            blk.position.set(lx, ly, lz);
-            s1CityLightsGroup.add(blk);
+        const cnt = isMajor ? 14 : 6;
+        const spr = isMajor ? 2.35 : 1.05;
+        if (typeof placeCityLightCluster === 'function') {
+            placeCityLightCluster(s1CityLightsGroup, cx, cz, cnt, spr, dotGeo, s1CityLightsMat, getFarEastLandY, 400 + idx * 19);
         }
     });
     sakhalin1Group.add(s1CityLightsGroup);

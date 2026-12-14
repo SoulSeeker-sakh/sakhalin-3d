@@ -17,21 +17,16 @@ function buildBerkutMegaPlatform3D(group) {
     const windowMat = new THREE.MeshBasicMaterial({ color: 0xfef3c7 });
     const railMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.4, metalness: 0.5 });
 
-    // Подводно-надводный фундамент ОГТ и 4 массивные опоры с ледозащитными поясами
-    const caissonBase = new THREE.Mesh(new THREE.BoxGeometry(2.55, 0.46, 2.35), concreteMat);
-    caissonBase.position.y = 0.08;
-    group.add(caissonBase);
-
+    // 4 массивные бетонные опоры ОГТ с металлическими ледозащитными поясами на уровне воды
     [[-0.82, -0.76], [0.82, -0.76], [-0.82, 0.76], [0.82, 0.76]].forEach(([lx, lz]) => {
         const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.38, 1.92, 12), concreteMat);
         leg.position.set(lx, 0.92, lz);
         leg.castShadow = true;
         group.add(leg);
-
-        const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.37, 0.41, 0.36, 12), iceCollarMat);
-        collar.position.set(lx, 0.16, lz);
-        group.add(collar);
     });
+    if (typeof addMetallicIceBeltsToGravityPlatform === 'function') {
+        addMetallicIceBeltsToGravityPlatform(group, true);
+    }
 
     // Подпалубная рама, основная палуба и оранжевый кант по периметру
     const underDeck = new THREE.Mesh(new THREE.BoxGeometry(2.54, 0.20, 2.08), subDeckMat);
@@ -796,57 +791,76 @@ function buildOrlanPlatform3D(group) {
     s1Beacons.push({ mesh: beacon, phase: 2.1 });
 }
 
-// Выносной одноточечный причал (ВПУ) Де-Кастри — высокая жёлтая морская башня-ферма со стрелой
+// Выносной одноточечный причал (ВПУ) Де-Кастри — единая современная модель башни ТОН, как на ПК «Пригородное»
 function buildDeKastriSpmTower3D(vpuXZ) {
     const spm = new THREE.Group();
-    spm.position.set(vpuXZ[0], 0.05, vpuXZ[1]);
+    spm.userData.tag = 'dekastri-spm';
+    spm.position.set(vpuXZ[0], 0.0, vpuXZ[1]);
+    // Тот же аккуратный масштаб (0.54), что и у ВПУ ТОН на ПК «Пригородное»
+    spm.scale.setScalar(0.54);
 
-    const yellowMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.28, metalness: 0.30 });
-    const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.55 });
-    const hoseMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.65 });
+    const yellowMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.34, metalness: 0.24 });
+    const tankMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.36, metalness: 0.14 });
+    const orangeMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.40, metalness: 0.14 });
+    const blackHoseMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.65 });
 
-    // Опорная колонна-монопайл, выходящая из воды
-    const column = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.34, 0.92, 12), yellowMat);
-    column.position.y = 0.42;
+    const coneBase = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.84, 0.82, 16), yellowMat);
+    coneBase.position.y = 0.34;
+    coneBase.castShadow = true;
+    spm.add(coneBase);
+
+    const column = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 1.08, 16), yellowMat);
+    column.position.y = 1.22;
     column.castShadow = true;
     spm.add(column);
 
-    // Поворотная сервисная головка и жёлтая решётчатая башня
-    const turret = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.28, 0.58), yellowMat);
-    turret.position.y = 0.94;
-    turret.castShadow = true;
-    spm.add(turret);
+    const turntable = new THREE.Group();
+    turntable.position.y = 1.82;
+    turntable.rotation.y = 1.45;
+    spm.add(turntable);
+    window.s1DeKastriSpm = {
+        turntable,
+        pos: new THREE.Vector3(vpuXZ[0], 0.14, vpuXZ[1])
+    };
 
-    const framePost = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.64, 0.28), yellowMat);
-    framePost.position.set(-0.12, 1.34, 0);
-    spm.add(framePost);
+    const deckBox = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.44, 1.06), yellowMat);
+    deckBox.position.set(0, 0.22, 0);
+    deckBox.castShadow = true;
+    turntable.add(deckBox);
 
-    // Поворотная отгрузочная стрела-ферма, направленная в сторону танкера
-    const boom = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.14, 0.22), yellowMat);
-    boom.position.set(0.56, 1.24, 0);
-    boom.rotation.z = 0.24;
-    boom.castShadow = true;
-    spm.add(boom);
+    const cab = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.32, 0.58), tankMat);
+    cab.position.set(0, 0.58, -0.16);
+    turntable.add(cab);
 
-    // Свисающий нефтяной отгрузочный шланг
-    const hoseCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(1.18, 1.32, 0),
-        new THREE.Vector3(1.32, 0.65, 0.08),
-        new THREE.Vector3(1.12, 0.16, 0.20),
-        new THREE.Vector3(1.52, 0.08, 0.32)
-    ]);
-    const hose = new THREE.Mesh(new THREE.TubeGeometry(hoseCurve, 16, 0.045, 6, false), hoseMat);
-    spm.add(hose);
+    const boomL = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.09, 2.20), yellowMat);
+    boomL.position.set(-0.16, 0.62, 1.18);
+    boomL.rotation.x = -0.22;
+    turntable.add(boomL);
+    const boomR = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.09, 2.20), yellowMat);
+    boomR.position.set(0.16, 0.62, 1.18);
+    boomR.rotation.x = -0.22;
+    turntable.add(boomR);
+    const boomTip = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.14, 0.24), orangeMat);
+    boomTip.position.set(0, 0.86, 2.20);
+    turntable.add(boomTip);
 
-    // Защитный отбойник у ватерлинии и сигнальный огонь
-    const fender = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.05, 8, 16), darkMat);
-    fender.rotation.x = Math.PI / 2;
-    fender.position.y = 0.14;
-    spm.add(fender);
+    const hoseCurve = new THREE.QuadraticBezierCurve3(
+        new THREE.Vector3(0, 0.82, 2.20),
+        new THREE.Vector3(0, 0.16, 2.90),
+        new THREE.Vector3(0, 0.08, 3.85)
+    );
+    turntable.add(new THREE.Mesh(new THREE.TubeGeometry(hoseCurve, 14, 0.06, 6, false), blackHoseMat));
 
-    const topLight = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
-    topLight.position.set(-0.12, 1.72, 0);
-    spm.add(topLight);
+    const hawserCurve = new THREE.QuadraticBezierCurve3(
+        new THREE.Vector3(0, 0.20, 0.50),
+        new THREE.Vector3(0.16, 0.09, 1.95),
+        new THREE.Vector3(0.05, 0.07, 3.60)
+    );
+    turntable.add(new THREE.Mesh(new THREE.TubeGeometry(hawserCurve, 12, 0.03, 5, false), yellowMat));
+
+    const topLight = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+    topLight.position.set(0, 0.84, -0.16);
+    turntable.add(topLight);
     s1Beacons.push({ mesh: topLight, phase: 1.5 });
 
     sakhalin1Group.add(spm);
@@ -856,52 +870,126 @@ function buildDeKastriSpmTower3D(vpuXZ) {
 function buildSakhalin1Pipelines() {
     s1PipelineSegments = [];
     s1PipelineFlowParticles = [];
+    window.s1PipelineExclusionPts = [];
 
-    const pulseMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    const s1OilPulseMat = new THREE.MeshBasicMaterial({ color: 0xffedd5, transparent: true, opacity: 0.94 });
+    const s3GasPulseMat = new THREE.MeshBasicMaterial({ color: 0xdbeafe, transparent: true, opacity: 0.94 });
+    const shvGasPulseMat = new THREE.MeshBasicMaterial({ color: 0xfee2e2, transparent: true, opacity: 0.94 });
+    const s1CapsuleGeo = (typeof getPipeCapsuleGeo === 'function') ? getPipeCapsuleGeo() : new THREE.SphereGeometry(1, 7, 7);
 
-    function addS1Pipe(lonLatList, colorHex, emissiveHex, chainTag, radius = 0.16, isSubsea = false, minFloorY = 0.22) {
+    // Зоны береговых объектов S1 / S3 / СХВ, под фундамент которых трубопроводы аккуратно ныряют
+    const s1BuryZones = [];
+    if (typeof SAKHALIN1_FACILITIES_DATA !== 'undefined') {
+        SAKHALIN1_FACILITIES_DATA.forEach(f => {
+            if (!f.geoLonLat || f.isMovingShip) return;
+            if (f.id === 's1-berkut' || f.id === 's1-orlan' || f.id === 's3-pdk' || f.id === 's3-south-kirinskoye' || f.id === 's3-nevelskoy') return;
+            const [fx, fz] = lonLatToXZ(f.geoLonLat[0], f.geoLonLat[1]);
+            if (f.id === 's1-chayvo') {
+                s1BuryZones.push({ x: fx, z: fz, rx: 3.65, rz: 2.35, depth: 0.80 });
+            } else if (f.id === 's3-btk') {
+                s1BuryZones.push({ x: fx, z: fz, rx: 2.35, rz: 2.05, depth: 0.74 });
+            } else if (f.id === 's1-dekastri' || f.id === 's1-komsomolsk' || f.id === 's1-khabarovsk' || f.id === 's1-vladivostok') {
+                s1BuryZones.push({ x: fx, z: fz, rx: 2.45, rz: 2.15, depth: 0.68 });
+            } else {
+                s1BuryZones.push({ x: fx, z: fz, rx: 1.95, rz: 1.75, depth: 0.62 });
+            }
+        });
+    }
+
+    function getS1BuryOffset(x, z) {
+        let maxDrop = 0;
+        for (let i = 0; i < s1BuryZones.length; i++) {
+            const b = s1BuryZones[i];
+            const d = Math.hypot((x - b.x) / b.rx, (z - b.z) / b.rz);
+            if (d < 1.25) {
+                const t = Math.max(0, Math.min(1, (1.25 - d) / 0.45));
+                const smooth = t * t * (3 - 2 * t);
+                const drop = smooth * b.depth;
+                if (drop > maxDrop) maxDrop = drop;
+            }
+        }
+        return maxDrop;
+    }
+
+    function addS1Pipe(lonLatList, colorHex, emissiveHex, chainTag, radius = 0.16, followSeabed = false, minFloorY = 0.22) {
         const rawXZ = lonLatList.map(([lon, lat]) => lonLatToXZ(lon, lat));
         const cleanXZ = sanitizeXZList(rawXZ, 0.12);
         if (cleanXZ.length < 2) return;
 
-        const coarseVecs = cleanXZ.map(([x, z]) => {
-            const y = isSubsea ? 0.22 : Math.max(minFloorY, getAnyLandElevation(x, z) + 0.26);
-            return new THREE.Vector3(x, y, z);
-        });
+        const evalPipeY = (x, z) => {
+            const elev = getAnyLandElevation(x, z);
+            const bury = getS1BuryOffset(x, z);
+            if (followSeabed === 'seabed-only') {
+                return elev >= 0.05
+                    ? elev + 0.20 - bury
+                    : Math.max(-2.06, elev + 0.16);
+            }
+            if (followSeabed === 'land-and-seabed') {
+                return elev >= 0.0
+                    ? elev + 0.26 - bury
+                    : Math.max(-1.65, elev + 0.16);
+            }
+            return Math.max(minFloorY - bury, elev + 0.28 - bury);
+        };
+
+        const coarseVecs = cleanXZ.map(([x, z]) => new THREE.Vector3(x, evalPipeY(x, z), z));
         const baseCurve = new THREE.CatmullRomCurve3(coarseVecs, false, 'centripetal');
         const baseLen = baseCurve.getLength();
         const sampleCount = Math.min(260, Math.max(24, Math.ceil(baseLen * 0.95)));
-        const terrainVecs = baseCurve.getPoints(sampleCount).map(pt => {
-            const y = isSubsea ? 0.22 : Math.max(minFloorY, getAnyLandElevation(pt.x, pt.z) + 0.28);
-            return new THREE.Vector3(pt.x, y, pt.z);
-        });
+        const terrainVecs = baseCurve.getPoints(sampleCount).map(pt => new THREE.Vector3(pt.x, evalPipeY(pt.x, pt.z), pt.z));
+        if (followSeabed) {
+            // Плавный профиль погружения с берега на морское дно без резких изломов
+            for (let pass = 0; pass < 2; pass++) {
+                const prevY = terrainVecs.map(v => v.y);
+                for (let i = 1; i < terrainVecs.length - 1; i++) {
+                    terrainVecs[i].y = prevY[i - 1] * 0.25 + prevY[i] * 0.50 + prevY[i + 1] * 0.25;
+                }
+            }
+        }
         const curve = new THREE.CatmullRomCurve3(terrainVecs, false, 'centripetal');
         const len = curve.getLength();
+
+        // Сохраняем точки трассы трубопровода, чтобы деревья не росли вплотную к трубам
+        if (followSeabed !== 'seabed-only') {
+            const exCount = Math.max(12, Math.ceil(len * 1.4));
+            const exPts = curve.getPoints(exCount);
+            for (let ei = 0; ei < exPts.length; ei++) {
+                window.s1PipelineExclusionPts.push([exPts[ei].x, exPts[ei].z]);
+            }
+        }
 
         const mat = new THREE.MeshStandardMaterial({
             color: colorHex,
             emissive: emissiveHex,
-            emissiveIntensity: 0.18,
-            roughness: 0.32,
-            metalness: 0.32,
+            emissiveIntensity: followSeabed ? 0.28 : 0.16,
+            roughness: 0.44,
+            metalness: 0.08,
             transparent: true,
             opacity: 1.0
         });
-        const segs = Math.min(320, Math.max(20, Math.ceil(len * 1.4)));
+        const segs = Math.min(320, Math.max(24, Math.ceil(len * 1.4)));
         const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, segs, radius, 7, false), mat);
-        tube.castShadow = true;
+        // Отключаем тень на тонких трубах: на большом масштабе карты shadow map даёт пиксельную «пилу»,
+        // обрыв на границе фрустума и чёрную тень под полупрозрачными фоновыми трубами
+        tube.castShadow = false;
         sakhalin1Group.add(tube);
         s1PipelineSegments.push({ mesh: tube, mat, chainTag });
 
-        const pulseCount = Math.max(3, Math.floor(len / 20));
+        const pulseCount = Math.max(3, Math.floor(len / 16));
+        const pMat = (typeof chainTag === 'string' && chainTag.indexOf('s3-') === 0)
+            ? s3GasPulseMat
+            : ((typeof chainTag === 'string' && chainTag.indexOf('gas') !== -1) ? shvGasPulseMat : s1OilPulseMat);
+        const baseScale = radius * 1.24;
         for (let p = 0; p < pulseCount; p++) {
-            const dot = new THREE.Mesh(new THREE.SphereGeometry(radius * 1.45, 7, 7), pulseMat);
+            const dot = new THREE.Mesh(s1CapsuleGeo, pMat);
+            dot.scale.setScalar(baseScale);
             dot.visible = isFlowEnabled;
             sakhalin1Group.add(dot);
             s1PipelineFlowParticles.push({
                 mesh: dot,
                 curve,
                 chainTag,
+                baseScale,
                 t: p / pulseCount,
                 speed: 0.20 / Math.max(12, len * 0.12)
             });
@@ -916,20 +1004,22 @@ function buildSakhalin1Pipelines() {
         [143.02, 52.40]
     ], 0xf97316, 0xc2410c, 's1-shelf', 0.14);
 
-    // 2. Морские линии «Беркут» (Аркутун-Даги) и «Орлан» -> единый узел Чайво / БУ «Ястреб» (Сахалин-1 — оранжевый)
+    // 2. Подводные морские линии «Беркут» (Аркутун-Даги) и «Орлан» -> единый узел Чайво / БУ «Ястреб» (строго по дну моря, 0 надводных труб!)
     addS1Pipe([
         [143.92, 52.44],
-        [143.58, 52.42],
-        [143.10, 52.40]
-    ], 0xf97316, 0xc2410c, 's1-shelf', 0.14, true);
+        [143.58, 52.43],
+        [143.28, 52.41],
+        [143.06, 52.40]
+    ], 0xf97316, 0xc2410c, 's1-shelf', 0.14, 'seabed-only');
 
     addS1Pipe([
         [143.56, 52.32],
         [143.34, 52.36],
-        [143.10, 52.40]
-    ], 0xf97316, 0xc2410c, 's1-shelf', 0.13, true);
+        [143.18, 52.385],
+        [143.06, 52.40]
+    ], 0xf97316, 0xc2410c, 's1-shelf', 0.135, 'seabed-only');
 
-    // 3A. Трубопровод «Сахалин-3» (ПДК Южно-Киринское -> Киринское -> БТК S3) строится строго на морском дне в buildSakhalin1SubseaStructures (0 надводных линий!)
+    // 3A. Подводные ветки «Сахалин-3» (раздельно Киринское -> БТК S3 и Южно-Киринское -> БТК S3) строятся строго на морском дне в buildSakhalin1SubseaStructures (0 надводных линий!)
 
     // 3B. Газопровод БТК «Сахалин-3» -> ГКС «Сахалин» (Сахалин-3 — синий)
     addS1Pipe([
@@ -945,13 +1035,66 @@ function buildSakhalin1Pipelines() {
         [142.80, 51.50]
     ], 0xef4444, 0xb91c1c, 's1-gas-chayvo-gks', 0.20);
 
-    // 3D. Единая магистраль МГП «Сахалин — Хабаровск — Владивосток» (СХВ — красный, minFloorY=0.36 для чёткой видимости перехода пр. Невельского)
+    // 3D. Магистраль МГП «Сахалин — Хабаровск — Владивосток» (СХВ — красный):
+    //     Сахалин до м. Погиби -> раздвоение на 2 подводные нитки по дну пр. Невельского -> материк от м. Лазарева до Владивостока
     addS1Pipe([
         [142.80, 51.50],
         [142.42, 51.88],
         [141.96, 52.16],
-        [141.68, 52.22],
-        [141.48, 52.23],
+        [141.72, 52.22]
+    ], 0xef4444, 0xb91c1c, 's1-gas-far-east', 0.22, false, 0.28);
+
+    // Двухниточный подводный переход по дну пролива Невельского (м. Погиби -> м. Лазарева) с потоком газа в обеих нитках
+    [-0.016, 0.016].forEach((latOff, branchIdx) => {
+        const nevRaw = [
+            [141.72, 52.22, 'shore'],
+            [141.67, 52.222 + latOff, -0.58],
+            [141.58, 52.226 + latOff, -0.78],
+            [141.49, 52.228 + latOff, -0.58],
+            [141.44, 52.23, 'shore']
+        ];
+        const nevVecs = nevRaw.map(([lon, lat, yMode]) => {
+            const [x, z] = lonLatToXZ(lon, lat);
+            const y = yMode === 'shore'
+                ? Math.max(0.24, getAnyLandElevation(x, z) + 0.16)
+                : yMode;
+            return new THREE.Vector3(x, y, z);
+        });
+        const nevCurve = new THREE.CatmullRomCurve3(nevVecs, false, 'centripetal');
+        const nevMat = new THREE.MeshStandardMaterial({
+            color: 0xef4444,
+            emissive: 0xb91c1c,
+            emissiveIntensity: 0.28,
+            roughness: 0.42,
+            metalness: 0.08,
+            transparent: true,
+            opacity: 1.0
+        });
+        const nevTube = new THREE.Mesh(new THREE.TubeGeometry(nevCurve, 36, 0.135, 7, false), nevMat);
+        sakhalin1Group.add(nevTube);
+        s1PipelineSegments.push({ mesh: nevTube, mat: nevMat, chainTag: 's1-gas-far-east' });
+
+        // Поток газа (белые капсулы-пульсы) по каждой из двух подводных ниток
+        const branchPulses = 3;
+        const branchScale = 0.135 * 1.24;
+        for (let p = 0; p < branchPulses; p++) {
+            const dot = new THREE.Mesh(s1CapsuleGeo, shvGasPulseMat);
+            dot.scale.setScalar(branchScale);
+            dot.visible = isFlowEnabled;
+            sakhalin1Group.add(dot);
+            s1PipelineFlowParticles.push({
+                mesh: dot,
+                curve: nevCurve,
+                chainTag: 's1-gas-far-east',
+                baseScale: branchScale,
+                t: (p / branchPulses + branchIdx * 0.16) % 1,
+                speed: 0.22 / 12
+            });
+        }
+    });
+
+    addS1Pipe([
+        [141.44, 52.23],
         [140.45, 52.12],
         [139.05, 51.62],
         [137.85, 51.05],
@@ -963,9 +1106,9 @@ function buildSakhalin1Pipelines() {
         [133.48, 44.95],
         [132.85, 44.10],
         [131.88, 43.12]
-    ], 0xef4444, 0xb91c1c, 's1-gas-far-east', 0.22, false, 0.36);
+    ], 0xef4444, 0xb91c1c, 's1-gas-far-east', 0.22, false, 0.28);
 
-    // 4. Западный вектор от Хабаровска в сторону Сибири / Екатеринбурга (СХВ — красный)
+    // 4. Западный вектор от Хабаровска в сторону Сибири / «Силы Сибири» (уходит глубоко под облака на любом мониторе!)
     addS1Pipe([
         [135.08, 48.48],
         [133.20, 48.78],
@@ -976,10 +1119,12 @@ function buildSakhalin1Pipelines() {
         [125.55, 52.98],
         [124.20, 53.35],
         [122.40, 53.55],
-        [120.10, 53.38]
+        [119.50, 53.45],
+        [115.80, 53.35],
+        [111.50, 53.25]
     ], 0xf87171, 0xb91c1c, 's1-gas-west', 0.18, false, 0.48);
 
-    // 5. Экспортный нефтепровод БКП «Чайво» -> пролив -> Де-Кастри (Сахалин-1 — оранжевый)
+    // 5. Экспортный нефтепровод БКП «Чайво» -> по дну Татарского пролива -> Де-Кастри (Сахалин-1 — оранжевый, без надводного «моста»)
     addS1Pipe([
         [143.02, 52.40],
         [142.62, 52.24],
@@ -989,20 +1134,21 @@ function buildSakhalin1Pipelines() {
         [141.12, 51.84],
         [140.94, 51.66],
         [140.78, 51.47]
-    ], 0xf97316, 0xea580c, 's1-oil-dekastri', 0.16);
+    ], 0xf97316, 0xea580c, 's1-oil-dekastri', 0.16, 'land-and-seabed');
 
-    // 6. Подводный отвод от терминала Де-Кастри к башне-ферме ВПУ в чистой воде бухты Чихачёва (Сахалин-1 — оранжевый)
+    // 6. Подводный отвод от терминала Де-Кастри по дну бухты Чихачёва к башне-ферме ВПУ (Сахалин-1 — оранжевый)
     const dkVpuXZ = lonLatToXZ(141.08, 51.44);
     addS1Pipe([
         [140.78, 51.47],
+        [140.93, 51.455],
         [141.08, 51.44]
-    ], 0xf97316, 0xea580c, 's1-oil-dekastri', 0.12, true);
+    ], 0xf97316, 0xea580c, 's1-oil-dekastri', 0.12, 'seabed-only');
 
     buildDeKastriSpmTower3D(dkVpuXZ);
 }
 
 function buildSakhalin1FacilitiesAndShip() {
-    const ringGeo = new THREE.RingGeometry(1.25, 1.62, 28);
+    const ringGeo = new THREE.RingGeometry(1.18, 1.82, 40);
     ringGeo.rotateX(-Math.PI / 2);
 
     SAKHALIN1_FACILITIES_DATA.forEach(fac => {
@@ -1022,7 +1168,7 @@ function buildSakhalin1FacilitiesAndShip() {
             } else if (fac.id === 's1-odoptu') {
                 fac.position.y = Math.max(0.38, getAnyLandElevation(fac.position.x, fac.position.z) + 0.06);
             } else if (fac.id === 's3-btk') {
-                fac.position.y = Math.max(0.76, getAnyLandElevation(fac.position.x, fac.position.z) + 0.56);
+                fac.position.y = Math.max(0.32, getAnyLandElevation(fac.position.x, fac.position.z) + 0.14);
             } else if (fac.id === 's1-vladivostok') {
                 fac.position.y = getAnySiteMaxElevation(fac.position.x, fac.position.z, 2.35) + 0.14;
             } else if (fac.id === 's1-dekastri') {
@@ -1035,7 +1181,13 @@ function buildSakhalin1FacilitiesAndShip() {
         }
         group.position.copy(fac.position);
 
-        if (fac.id === 's1-berkut') {
+        const s1BlenderId = (fac.id === 's1-komsomolsk' || fac.id === 's1-khabarovsk' || fac.id === 's1-vladivostok')
+            ? 's1-hub'
+            : ((fac.id === 's3-ks-mainland' || fac.id === 's3-ks-north' || fac.id === 's3-ks-south') ? 's3-ks' : fac.id);
+
+        if (typeof hasBlenderInfraModel === 'function' && hasBlenderInfraModel(s1BlenderId)) {
+            buildBlenderInfraModel(group, s1BlenderId);
+        } else if (fac.id === 's1-berkut') {
             buildBerkutMegaPlatform3D(group);
         } else if (fac.id === 's1-orlan') {
             buildOrlanPlatform3D(group);
@@ -1060,7 +1212,7 @@ function buildSakhalin1FacilitiesAndShip() {
         } else if (fac.id === 's3-grs-russky') {
             buildGrsRussky3D(group);
         } else if (fac.isMovingShip) {
-            buildVessel3D(group, fac.shipType);
+            buildVessel3D(group, fac.id === 's1-tanker-dekastri' ? 'oil-tanker-s1' : fac.shipType);
         }
 
         let selectionRing;
@@ -1085,8 +1237,10 @@ function buildSakhalin1FacilitiesAndShip() {
         } else {
             const ringMat = new THREE.MeshBasicMaterial({
                 color: fac.markerColor,
+                alphaMap: (typeof getGlowRingAlphaTexture === 'function') ? getGlowRingAlphaTexture() : null,
                 transparent: true,
-                opacity: fac.id === 's3-pdk' ? 0.30 : 0.48,
+                opacity: fac.id === 's3-pdk' ? 0.28 : 0.34,
+                depthWrite: false,
                 side: THREE.DoubleSide,
                 polygonOffset: true,
                 polygonOffsetFactor: -1,
@@ -1096,19 +1250,26 @@ function buildSakhalin1FacilitiesAndShip() {
                 const sc = (fac.id === 's1-chayvo') ? 1.65 : 1.0;
                 const conformedGeo = createTerrainConformingRingGeo(
                     fac.position.x, fac.position.z, fac.position.y,
-                    1.25 * sc, 1.62 * sc, 36, getAnyLandElevation, 0.14
+                    1.20 * sc, 1.84 * sc, 42, getAnyLandElevation, 0.05
                 );
                 selectionRing = new THREE.Mesh(conformedGeo, ringMat);
                 selectionRing.position.y = 0.0;
+                selectionRing.userData.baseScale = 1.0;
             } else {
                 selectionRing = new THREE.Mesh(ringGeo, ringMat);
-                selectionRing.position.y = 0.16;
+                selectionRing.position.y = 0.12;
                 if (fac.id === 's1-chayvo') {
                     selectionRing.scale.setScalar(1.65);
+                    selectionRing.userData.baseScale = 1.65;
                 } else if (fac.id === 's3-pdk') {
                     selectionRing.scale.setScalar(1.35);
+                    selectionRing.userData.baseScale = 1.35;
+                } else {
+                    selectionRing.userData.baseScale = 1.0;
                 }
             }
+            selectionRing.userData.baseOpacity = fac.id === 's3-pdk' ? 0.28 : 0.34;
+            selectionRing.userData.phase = Math.random() * Math.PI * 2;
         }
         group.add(selectionRing);
 
@@ -1133,17 +1294,15 @@ function buildSakhalin1FacilitiesAndShip() {
             );
             if (curvePts.length >= 3) {
                 const shipCurve = new THREE.CatmullRomCurve3(curvePts, false, 'centripetal');
-                const routeSampled = shipCurve.getPoints(120).map(p => new THREE.Vector3(p.x, 0.12, p.z));
-                const routeGeo = new THREE.BufferGeometry().setFromPoints(routeSampled);
-                const routeMat = new THREE.LineDashedMaterial({
+                const routeSampled = shipCurve.getPoints(160).map(p => new THREE.Vector3(p.x, 0.12, p.z));
+                const routeLine = createSmoothDashedLine(routeSampled, {
                     color: fac.routeColor || 0xfacc15,
                     dashSize: 1.8,
-                    gapSize: 1.2,
-                    transparent: true,
-                    opacity: 0.34
+                    gapSize: 1.35,
+                    opacity: 0.34,
+                    fadeFrac: 0.14
                 });
-                const routeLine = new THREE.Line(routeGeo, routeMat);
-                routeLine.computeLineDistances();
+                const routeMat = routeLine.material;
                 sakhalin1Group.add(routeLine);
 
                 const stops = (fac.dockStops || []).map(ds => {
@@ -1243,26 +1402,30 @@ function syncSakhalin3RusskyGrs() {
     const endMat = new THREE.MeshStandardMaterial({
         color: 0xef4444,
         emissive: 0xb91c1c,
-        emissiveIntensity: 0.18,
-        roughness: 0.32,
-        metalness: 0.32,
+        emissiveIntensity: 0.16,
+        roughness: 0.46,
+        metalness: 0.08,
         transparent: true,
         opacity: 1.0
     });
     const endTube = new THREE.Mesh(new THREE.TubeGeometry(endCurve, 32, 0.19, 7, false), endMat);
-    endTube.castShadow = true;
+    endTube.castShadow = false;
     sakhalin1Group.add(endTube);
     s1PipelineSegments.push({ mesh: endTube, mat: endMat, chainTag: 's1-gas-far-east' });
 
-    const pulseMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    const pulseMat = new THREE.MeshBasicMaterial({ color: 0xfee2e2, transparent: true, opacity: 0.94 });
+    const endCapsuleGeo = (typeof getPipeCapsuleGeo === 'function') ? getPipeCapsuleGeo() : new THREE.SphereGeometry(1, 7, 7);
+    const endBaseScale = 0.19 * 1.24;
     for (let p = 0; p < 3; p++) {
-        const dot = new THREE.Mesh(new THREE.SphereGeometry(0.26, 7, 7), pulseMat);
+        const dot = new THREE.Mesh(endCapsuleGeo, pulseMat);
+        dot.scale.setScalar(endBaseScale);
         dot.visible = isFlowEnabled;
         sakhalin1Group.add(dot);
         s1PipelineFlowParticles.push({
             mesh: dot,
             curve: endCurve,
             chainTag: 's1-gas-far-east',
+            baseScale: endBaseScale,
             t: p / 3,
             speed: 0.14
         });
@@ -1325,19 +1488,12 @@ function createSakhalin1DomMarkers() {
         el.className = 'marker-3d';
         el.dataset.id = fac.id;
         el.style.display = 'none';
-        el.innerHTML = fac.isInactiveCross
-            ? `
-            <div class="marker-badge" style="border-color: rgba(239, 68, 68, 0.8);">
-                <span class="marker-icon" style="background-color: #dc2626; color: #ffffff; font-size: 11px; font-weight: 900; line-height: 1;">✕</span>
-                <span class="marker-text text-[11px] font-bold text-rose-100 tracking-tight">${fac.code}</span>
-            </div>
-        `
+        el.innerHTML = (typeof buildFacilityMarkerHtml === 'function')
+            ? buildFacilityMarkerHtml(fac)
             : `
-            <div class="marker-badge">
-                <span class="marker-icon" style="background-color: ${fac.markerColor}; color: ${fac.markerColor};">
-                    <span class="w-2 h-2 rounded-full bg-white"></span>
-                </span>
-                <span class="marker-text text-[11px] font-bold text-white tracking-tight">${fac.code}</span>
+            <div class="marker-badge" style="--mc: ${fac.markerColor || '#38bdf8'};">
+                <span class="marker-icon" style="--mc: ${fac.markerColor || '#38bdf8'};"></span>
+                <span class="marker-text">${fac.code}</span>
             </div>
         `;
         el.addEventListener('click', e => {
@@ -1366,6 +1522,7 @@ function buildSakhalin1SubseaStructures() {
     );
 
     const concreteBaseMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.72, metalness: 0.15 });
+    const s3ConcreteBaseMat = concreteBaseMat.clone();
     const steelCaissonMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.6, metalness: 0.4 });
     const wellPipeMat = new THREE.MeshStandardMaterial({
         color: 0xfb923c,
@@ -1397,7 +1554,7 @@ function buildSakhalin1SubseaStructures() {
     const bkSlab = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.65, 3.2), concreteBaseMat);
     bkSlab.position.set(bkX, -2.08, bkZ);
     s1SubseaS1Group.add(bkSlab);
-    [[-0.82, -0.82], [0.82, -0.82], [-0.82, 0.82], [0.82, 0.82]].forEach(([lx, lz]) => {
+    [[-0.82, -0.76], [0.82, -0.76], [-0.82, 0.76], [0.82, 0.76]].forEach(([lx, lz]) => {
         const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.40, 0.54, 2.05, 12), concreteBaseMat);
         leg.position.set(bkX + lx, -1.0, bkZ + lz);
         s1SubseaS1Group.add(leg);
@@ -1428,33 +1585,23 @@ function buildSakhalin1SubseaStructures() {
         subseaPulseNodes.push({ mesh: pulse, phase: 2.2 + idx * 1.3 });
     });
 
-    // Подводные участки трубопроводов «Беркут / Орлан -> БУ Ястреб» и переход Татарского пролива в Де-Кастри
-    function addS1SubseaPipe(lonLatPts, mat, targetGroup) {
-        const vecs = lonLatPts.map(([lon, lat]) => {
-            const [x, z] = lonLatToXZ(lon, lat);
-            const y = Math.min(-0.18, Math.max(-2.22, getAnyLandElevation(x, z) + 0.18));
-            return new THREE.Vector3(x, y, z);
-        });
-        const curve = new THREE.CatmullRomCurve3(vecs, false, 'centripetal');
-        const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 32, 0.13, 7, false), mat);
-        (targetGroup || s1SubseaS1Group).add(tube);
-    }
+    // Подводные трубопроводы «Беркут / Орлан -> Чайво», переход Татарского пролива и отвод к ВПУ
+    // теперь строятся сразу по морскому дну с потоком сырья в buildSakhalin1Pipelines (без дублирования над водой).
 
-    addS1SubseaPipe([[143.92, 52.44], [143.58, 52.43], [143.10, 52.40]], subseaOilMat, s1SubseaS1Group);
-    addS1SubseaPipe([[143.56, 52.32], [143.34, 52.36], [143.10, 52.40]], subseaGasMat, s1SubseaS1Group);
-    addS1SubseaPipe([[141.78, 51.96], [141.44, 51.92], [141.12, 51.84]], subseaOilMat, s1SubseaS1Group);
-
-    // Подводный фундамент и райзер башни ВПУ Де-Кастри
+    // Подводный фундамент и райзер башни ВПУ Де-Кастри (в отдельной материковой подгруппе — скрывается, когда материк скрыт на S2/S3)
+    const s1SubseaDeKastriGroup = new THREE.Group();
     const [dkX, dkZ] = lonLatToXZ(141.08, 51.44);
-    const plem = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.42, 1.15), concreteBaseMat);
+    const plem = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.42, 1.15), concreteBaseMat.clone());
     plem.position.set(dkX, -2.20, dkZ);
-    s1SubseaS1Group.add(plem);
-    const monopile = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.42, 2.25, 12), steelCaissonMat);
+    s1SubseaDeKastriGroup.add(plem);
+    const monopile = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.42, 2.25, 12), steelCaissonMat.clone());
     monopile.position.set(dkX, -1.08, dkZ);
-    s1SubseaS1Group.add(monopile);
-    const riser = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 2.25, 8), subseaOilMat);
+    s1SubseaDeKastriGroup.add(monopile);
+    const riser = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 2.25, 8), subseaOilMat.clone());
     riser.position.set(dkX + 0.28, -1.08, dkZ);
-    s1SubseaS1Group.add(riser);
+    s1SubseaDeKastriGroup.add(riser);
+    s1SubseaGroup.add(s1SubseaDeKastriGroup);
+    s1ProjectExtraObjects.push({ mesh: s1SubseaDeKastriGroup, projects: ['sakhalin1'] });
 
     // =========================================================================
     // ПОДВОДНЫЕ ДОБЫЧНЫЕ КОМПЛЕКСЫ (ПДК) «САХАЛИН-3» — СТРОГО НА МОРСКОМ ДНЕ!
@@ -1489,7 +1636,7 @@ function buildSakhalin1SubseaStructures() {
         const sc = isLargeSouth ? 1.24 : 1.0;
 
         // Донное основание-фундамент ПДК (mudmat)
-        const mudmat = new THREE.Mesh(new THREE.BoxGeometry(2.6 * sc, 0.22, 2.1 * sc), concreteBaseMat);
+        const mudmat = new THREE.Mesh(new THREE.BoxGeometry(2.6 * sc, 0.22, 2.1 * sc), s3ConcreteBaseMat);
         mudmat.position.y = 0.0;
         pdk.add(mudmat);
 
@@ -1521,7 +1668,7 @@ function buildSakhalin1SubseaStructures() {
             : [[-1.15, -0.82], [1.15, -0.82], [-1.15, 0.82], [1.15, 0.82]];
 
         wellOffsets.forEach(([wx, wz]) => {
-            const wBase = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.16, 0.56), concreteBaseMat);
+            const wBase = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.16, 0.56), s3ConcreteBaseMat);
             wBase.position.set(wx, 0.02, wz);
             pdk.add(wBase);
 
@@ -1543,10 +1690,17 @@ function buildSakhalin1SubseaStructures() {
             pdk.add(jumper);
         });
 
-        // Пульсирующее кольцо локации (для неработающего Южно-Киринского — красного цвета!)
+        // Тонкое световое пульсирующее кольцо локации (вместо толстого жёлтого/красного блина!)
         const pulse = new THREE.Mesh(
-            new THREE.RingGeometry(1.9 * sc, 2.35 * sc, 28),
-            new THREE.MeshBasicMaterial({ color: isLargeSouth ? 0xef4444 : 0xfacc15, transparent: true, opacity: 0.72, side: THREE.DoubleSide })
+            new THREE.RingGeometry(1.75 * sc, 2.55 * sc, 36),
+            new THREE.MeshBasicMaterial({
+                color: isLargeSouth ? 0xef4444 : 0xfacc15,
+                alphaMap: (typeof getGlowRingAlphaTexture === 'function') ? getGlowRingAlphaTexture() : null,
+                transparent: true,
+                opacity: 0.78,
+                depthWrite: false,
+                side: THREE.DoubleSide
+            })
         );
         pulse.rotation.x = -Math.PI / 2;
         pulse.position.y = -0.08;
@@ -1625,29 +1779,7 @@ function buildSakhalin1SubseaStructures() {
         [143.08, 51.20]
     ], pdkSouthPipeMat, 0.14);
 
-    // 3. Двухниточный подводный переход МГП СХВ по дну пролива Невельского (м. Погиби <-> м. Лазарева)
-    const subseaShvBrightMat = new THREE.MeshStandardMaterial({
-        color: 0xef4444,
-        emissive: 0xdc2626,
-        emissiveIntensity: 0.65,
-        roughness: 0.28
-    });
-    [-0.014, 0.014].forEach(latOff => {
-        const nevPts = [
-            [141.72, 52.22 + latOff],
-            [141.64, 52.225 + latOff],
-            [141.58, 52.23 + latOff],
-            [141.51, 52.23 + latOff],
-            [141.44, 52.23 + latOff]
-        ].map(([lon, lat], idx) => {
-            const [x, z] = lonLatToXZ(lon, lat);
-            const y = (idx === 0 || idx === 4) ? 0.12 : -0.95;
-            return new THREE.Vector3(x, y, z);
-        });
-        const nevCurve = new THREE.CatmullRomCurve3(nevPts, false, 'centripetal');
-        const nevTube = new THREE.Mesh(new THREE.TubeGeometry(nevCurve, 28, 0.15, 7, false), subseaShvBrightMat);
-        s1SubseaShvGroup.add(nevTube);
-    });
+    // 3. Подводный маркер-кольцо перехода МГП СХВ на дне пролива Невельского (сами две нитки строятся в buildSakhalin1Pipelines)
     const [nvX, nvZ] = lonLatToXZ(141.58, 52.23);
     const nvPulse = new THREE.Mesh(
         new THREE.RingGeometry(1.1, 1.45, 22),
