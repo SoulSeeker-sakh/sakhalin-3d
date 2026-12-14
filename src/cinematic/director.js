@@ -564,7 +564,7 @@
 
         runOnce('intro-title', () => {
             cin.titleOverlay = {
-                top: en ? 'PTK SakhSU  •  3D ATLAS' : 'ПТК СахГУ  •  3D-АТЛАС',
+                top: en ? 'SAKHALIN  •  3D ATLAS' : 'САХАЛИН  •  3D-АТЛАС',
                 main: en ? 'SAKHALIN & FAR EAST ENERGY' : 'НЕФТЕГАЗОВЫЕ ПРОЕКТЫ САХАЛИНА',
                 sub: '',
                 startT: 0.4,
@@ -760,7 +760,7 @@
                     main: en ? 'SAKHALIN & RUSSIAN FAR EAST' : 'САХАЛИН И ДАЛЬНИЙ ВОСТОК',
                     sub: '',
                     partnersLabel: '',
-                    authorLabel: en ? 'PTK SakhSU  •  A. R. Chmulev (Group GNP-09-24)' : 'ПТК СахГУ  •  Чмулев А. Р. (ГНП-09-24)',
+                    authorLabel: 'SoulSeeker-sakh  •  2026',
                     showPartners: true,
                     startT: 83.9,
                     endT: TOTAL_DURATION
@@ -1689,7 +1689,7 @@
                     main: en ? 'SAKHALIN & RUSSIAN FAR EAST' : 'САХАЛИН И ДАЛЬНИЙ ВОСТОК',
                     sub: '',
                     partnersLabel: '',
-                    authorLabel: en ? 'PTK SakhSU  •  A. R. Chmulev (Group GNP-09-24)' : 'ПТК СахГУ  •  Чмулев А. Р. (ГНП-09-24)',
+                    authorLabel: 'SoulSeeker-sakh  •  2026',
                     showPartners: true,
                     startT: 83.9,
                     endT: TOTAL_DURATION

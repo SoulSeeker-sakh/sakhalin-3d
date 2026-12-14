@@ -2,16 +2,12 @@
 
 /*!
  * Интерактивная 3D-карта нефтегазовых проектов Сахалина и Дальнего Востока
- * Автор: Чмулев Александр Русланович
- * Политехнический колледж СахГУ (ПТК СахГУ), группа ГНП-09-24, 3 курс
- * © 2026 Чмулев Александр Русланович. Все права защищены (All Rights Reserved).
+ * Автор: SoulSeeker-sakh
+ * © 2026 SoulSeeker-sakh. Все права защищены (All Rights Reserved).
  */
 window.PROJECT_AUTHOR = Object.freeze({
-    name: 'Чмулев Александр Русланович',
-    university: 'Политехнический колледж СахГУ (ПТК СахГУ)',
-    group: 'ГНП-09-24',
-    course: '3 курс',
-    rights: '© 2026 Чмулев Александр Русланович. All Rights Reserved.'
+    name: 'SoulSeeker-sakh',
+    rights: '© 2026 SoulSeeker-sakh. All Rights Reserved.'
 });
 
 // [BLOCK:CORE_STATE]
